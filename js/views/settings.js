@@ -42,10 +42,14 @@
     const digest = '<label class="check" for="dg-on"><input type="checkbox" id="dg-on" data-ch="dg-on"' + (acct.digestEnabled ? ' checked' : '') + '> Email me a daily digest of what my agent screened</label>' +
       '<p class="small muted">Sent at the start of your working hours (set under Policy → Availability) when something new arrived, including intents you held for it.' + (acct.lastDigestAt ? ' Last one: ' + esc(new Date(acct.lastDigestAt).toLocaleString()) + '.' : '') + '</p>' +
       '<div><button class="btn btn--tertiary btn--sm" data-act="dg-send"' + (acct.emailVerified ? '' : ' disabled title="Confirm your email first"') + '>' + I('send', 'ico-16') + 'Send me one now</button></div>';
+    const msgMail = '<label class="check" for="mm-on"><input type="checkbox" id="mm-on" data-ch="mm-on"' + (acct.messageEmails ? ' checked' : '') + '> Email me when messages stay unread</label>' +
+      '<p class="small muted">One email per conversation, about 15 minutes after a message you haven’t opened. If you manage a company page, its messages count too.</p>';
     const sessions = '<p class="small muted">Lost a laptop, or signed in on a shared computer? End every session except this one.</p><div><button class="btn btn--secondary btn--sm" data-act="acct-signout-all">Sign out everywhere else</button></div>';
-    return mailOff + section('Email', email) + section('Password', password) + section('Daily digest', digest) + section('Sessions', sessions);
+    const data = '<p class="small">Everything Knockero has about you, in a ZIP file: profile, posts, messages, Knocks, contacts and photos. How we handle it is in the <a class="link" href="#privacy">privacy policy</a>.</p><div><a class="btn btn--secondary btn--sm" href="api/account/export" download>Download my data</a></div>';
+    const del = '<p class="small">Your profile, posts, comments, messages, Knocks and contacts are removed straight away, also for the people you wrote to. This can’t be undone.</p><div><button class="btn btn--danger btn--sm" data-act="acct-delete">Delete my account</button></div>';
+    return mailOff + section('Email', email) + section('Password', password) + section('Daily digest', digest) + section('Messages', msgMail) + section('Sessions', sessions) + section('Blocked members', '<div id="set-blocked"><p class="small muted">Loading…</p></div>') + section('Your data', data) + section('Delete account', del);
   }
-  function paint() { const el = document.getElementById('st-body'); if (el) { el.innerHTML = settingsBody(); bindPw(); } }
+  function paint() { const el = document.getElementById('st-body'); if (el) { el.innerHTML = settingsBody(); bindPw(); const bl = document.getElementById('set-blocked'); if (bl && A.ui.blockedList) A.ui.blockedList(bl); } }
   function bindPw() {
     const f = document.getElementById('pw-form');
     if (!f) return;
@@ -76,6 +80,10 @@
     try { acct = await A.Live.call('PUT', 'api/account/digest', { enabled: el.checked }); A.toast(el.checked ? 'Daily digest on.' : 'Daily digest off.', 'info'); }
     catch (e) { el.checked = !el.checked; A.toast(esc(e.message), 'warn'); }
   };
+  A.chg['mm-on'] = async function (el) {
+    try { acct = await A.Live.call('PUT', 'api/account/message-emails', { enabled: el.checked }); A.toast(el.checked ? 'Emails about messages on.' : 'Emails about messages off.', 'info'); }
+    catch (e) { el.checked = !el.checked; A.toast(esc(e.message), 'warn'); }
+  };
   A.act['dg-send'] = async function (el) {
     el.disabled = true;
     try { const r = await A.Live.call('POST', 'api/account/digest/send'); A.toast('Digest on its way to <b>' + esc(r.sentTo) + '</b>.', 'info'); }
@@ -85,6 +93,35 @@
   A.act['acct-signout-all'] = async function () {
     try { await A.Live.call('POST', 'api/account/signout-all'); A.toast('Every other session was signed out.', 'info'); }
     catch (e) { A.toast(esc(e.message), 'warn'); }
+  };
+
+  // ---------- delete the account ----------
+  A.act['acct-delete'] = async function () {
+    let cos = [];
+    try { cos = (await A.Live.call('GET', 'api/account/delete')).companies; } catch (e) { A.toast(esc(e.message), 'warn'); return; }
+    const names = cos.map(function (c) { return '<b>' + esc(c.name) + '</b>'; }).join(', ');
+    A.modal({
+      title: 'Delete your account?',
+      body: '<div class="stack-12"><p>Everything tied to <b>' + esc(acct.email) + '</b> is deleted now and can’t be restored. You may want to <a class="link" href="api/account/export" download>download your data</a> first.</p>' +
+        (cos.length ? '<div class="note note--warn">' + I('warn') + '<div class="small">You’re the only admin of ' + names + '. To keep ' + (cos.length > 1 ? 'these pages' : 'this page') + ', add another admin first (Admin tab on the page).</div></div><label class="check" for="ad-co"><input type="checkbox" id="ad-co"> Delete ' + (cos.length > 1 ? 'these company pages' : 'this company page') + ' too</label>' : '') +
+        (acct.hasPassword ? '<div class="field"><label class="label" for="ad-pw">Your password</label><input class="input" id="ad-pw" type="password" autocomplete="current-password"></div>'
+          : '<div class="field"><label class="label" for="ad-cf">Type DELETE to confirm</label><input class="input" id="ad-cf" autocomplete="off"></div>') +
+        '<p class="small err" id="ad-err" role="alert" hidden></p></div>',
+      foot: '<button class="btn btn--tertiary" data-act="modal-close">Keep my account</button><button class="btn btn--danger" data-act="acct-delete-yes">Delete for good</button>',
+    });
+  };
+  A.act['acct-delete-yes'] = async function (el) {
+    const v = function (id) { const x = document.getElementById(id); return x ? x.value : null; };
+    const err = document.getElementById('ad-err'), co = document.getElementById('ad-co');
+    err.hidden = true; el.disabled = true;
+    try {
+      await A.Live.call('POST', 'api/account/delete', { password: v('ad-pw'), confirm: v('ad-cf'), companies: !!(co && co.checked) });
+      A.closeModal();
+      await A.Live.signOut();
+      A.save();
+      A.go('welcome');
+      A.toast('Your account and your data were deleted.', 'info');
+    } catch (e) { el.disabled = false; err.textContent = e.message; err.hidden = false; }
   };
 
   // ---------- pages behind emailed links ----------

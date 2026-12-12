@@ -111,7 +111,7 @@ public sealed class Companies(AgentCore core, Accounts accounts)
     /// <summary>Everything the company page shows, for anyone (signed in or not). Null when there is no such company.</summary>
     public async Task<JsonObject?> Page(string companyId, string? viewerId)
     {
-        var c = await Db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == companyId && m.Kind == "company");
+        var c = await Db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == companyId && m.Kind == "company" && m.SuspendedAt == null);
         if (c is null) return null;
         var page = Inbox.PersonJson(c, null);
         page["id"] = c.Id;
@@ -119,7 +119,9 @@ public sealed class Companies(AgentCore core, Accounts accounts)
         page["following"] = viewerId is not null && await Db.CompanyFollows.AnyAsync(f => f.CompanyId == companyId && f.MemberId == viewerId);
         page["admin"] = viewerId is not null && await IsAdmin(viewerId, companyId);
         page["worksHere"] = viewerId is not null && await Db.Members.AnyAsync(m => m.Id == viewerId && m.OrgId == companyId);
-        var staff = await Db.Members.AsNoTracking().Where(m => m.OrgId == companyId && m.Kind == "person").OrderBy(m => m.Name).Take(500).ToListAsync();
+        var staff = await Db.Members.AsNoTracking().Where(m => m.OrgId == companyId && m.Kind == "person" && m.SuspendedAt == null).OrderBy(m => m.Name).Take(500).ToListAsync();
+        var now = DateTime.UtcNow;
+        page["jobs"] = await Db.Jobs.CountAsync(j => j.CompanyId == companyId && j.ClosedAt == null && j.ExpiresAt > now);
         page["employees"] = new JsonArray(staff.Select(m => (JsonNode)Card(m)).ToArray());
         return page;
     }
@@ -127,13 +129,14 @@ public sealed class Companies(AgentCore core, Accounts accounts)
     public static JsonObject Card(Member m)
     {
         var p = JsonNode.Parse(m.ProfileJson) as JsonObject ?? [];
-        return new JsonObject { ["id"] = m.Id, ["name"] = m.Name, ["headline"] = m.Headline, ["photo"] = p["photo"]?.DeepClone(), ["c"] = p["c"]?.DeepClone() };
+        return new JsonObject { ["id"] = m.Id, ["name"] = m.Name, ["headline"] = m.Headline, ["kind"] = m.Kind, ["photo"] = p["photo"]?.DeepClone(), ["c"] = p["c"]?.DeepClone() };
     }
 
     /// <summary>Follow or unfollow. Returns the new follower count, or null when the company doesn't exist.</summary>
     public async Task<int?> Follow(string memberId, string companyId, bool follow)
     {
-        if (!await Db.Members.AnyAsync(m => m.Id == companyId && m.Kind == "company") || memberId == companyId) return null;
+        if (!await Db.Members.AnyAsync(m => m.Id == companyId && m.Kind == "company" && m.SuspendedAt == null) || memberId == companyId) return null;
+        if (follow && await Db.BlockedBetween(memberId, companyId)) return null;
         var row = await Db.CompanyFollows.FindAsync(companyId, memberId);
         if (follow && row is null)
         {

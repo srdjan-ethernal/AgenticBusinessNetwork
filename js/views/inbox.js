@@ -79,10 +79,12 @@
     return '<div class="thread">' + h + '</div>';
   }
 
+  // After these answers the two can keep talking in Messages.
+  const TALK = { replied: 1, scheduled: 1, intro: 1 };
   function actions(r) {
     const d = r.decision || {}, id = r.it.id;
     const b = function (cls, act, label, ic) { return '<button class="btn ' + cls + '" data-act="' + act + '" data-id="' + id + '">' + (ic ? I(ic, 'ico-20') : '') + label + '</button>'; };
-    if (d.status) return '<div class="note note--good">' + I('check') + '<div class="grow"><b>' + esc(A.STATUS[d.status] || d.status) + '</b>' + (d.detail ? '<div class="small">' + esc(d.detail) + '</div>' : '') + '</div><button class="btn btn--tertiary btn--sm" data-act="ib-undo" data-id="' + id + '">Undo</button></div>';
+    if (d.status) return '<div class="note note--good">' + I('check') + '<div class="grow"><b>' + esc(A.STATUS[d.status] || d.status) + '</b>' + (d.detail ? '<div class="small">' + esc(d.detail) + '</div>' : '') + '</div>' + (A.live && TALK[d.status] && r.it.from.indexOf('anon-') !== 0 ? '<a class="btn btn--secondary btn--sm" href="#messages.' + esc(r.it.from) + '">' + I('chat', 'ico-16') + 'Continue in messages</a>' : '') + '<button class="btn btn--tertiary btn--sm" data-act="ib-undo" data-id="' + id + '">Undo</button></div>';
     let h = '';
     if (r.lane === 'high') {
       if (r.it.action === 'intro') h = b('btn--primary', 'ib-intro', 'Draft intros', 'users') + b('btn--secondary', 'ib-reply', 'Reply') ;
@@ -143,7 +145,7 @@
         (s.reason ? '<div class="note note--warn">' + I('info') + '<div class="small">' + esc(s.reason) + '</div></div>' : '') +
         '<dl class="kv"><dt>Objective</dt><dd>' + esc(s.objective) + '</dd><dt>Category</dt><dd>' + esc((A.CATS[s.category] || A.CATS.other).label) + '</dd><dt>Sent</dt><dd>' + esc(s.when) + ' ago</dd></dl>' +
         '<div class="dt__sec"><h3>Conversation</h3><div class="thread" id="sent-thread" data-id="' + esc(s.id) + '"><p class="small muted">Loading the conversation…</p></div></div>' +
-        '<div><a class="btn btn--secondary btn--sm" href="#send.' + s.to + '">Send another intent</a></div></div>';
+        '<div class="row wrap">' + (s.status === 'accepted' || s.status === 'scheduled' ? '<a class="btn btn--primary btn--sm" href="#messages.' + s.to + '">' + I('chat', 'ico-16') + 'Continue in messages</a>' : '') + '<a class="btn btn--secondary btn--sm" href="#send.' + s.to + '">Send another intent</a></div></div>';
     }
     return '<div class="dt"><a class="btn btn--tertiary btn--sm back-sm" href="#inbox" style="align-self:flex-start">' + I('left', 'ico-16') + 'All intents</a>' +
       '<div class="dt__who">' + A.avatar(u, 56) + '<div class="grow"><div class="b t16">To ' + esc(u.name) + '’s agent</div><div class="small muted">' + esc(u.headline) + '</div></div><div class="stack-4" style="align-items:center">' + A.ui.gauge(s.score, s.lane) + A.ui.lane(s.lane) + '</div></div>' +

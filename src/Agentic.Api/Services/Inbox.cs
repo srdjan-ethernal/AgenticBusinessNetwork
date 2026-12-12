@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Agentic.Api.Services;
 
 /// <summary>The recipient's side: bootstrap data for the web client, policy updates and inbox actions.</summary>
-public sealed class Inbox(AgentCore core, Protocol protocol)
+public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging, Moderation moderation)
 {
     private AgenticDb Db => core.Db;
 
@@ -20,7 +20,9 @@ public sealed class Inbox(AgentCore core, Protocol protocol)
         var rels = await Db.Relationships.AsNoTracking().Where(r => r.MemberId == meId).ToDictionaryAsync(r => r.OtherId);
 
         var people = new JsonObject();
-        foreach (var m in await Db.Members.AsNoTracking().ToListAsync())
+        // Suspended members are gone for everyone, and whoever blocked you is gone for you. People you blocked stay,
+        // so that you can find them and unblock them.
+        foreach (var m in await Db.Members.AsNoTracking().Where(m => m.Id == meId || (m.SuspendedAt == null && !Db.Blocks.Any(b => b.MemberId == m.Id && b.BlockedId == meId))).ToListAsync())
             people[m.Id] = PersonJson(m, m.Id == meId ? null : rels.GetValueOrDefault(m.Id));
         var orgs = new JsonObject();
         foreach (var o in await Db.Organizations.AsNoTracking().ToListAsync())
@@ -36,6 +38,8 @@ public sealed class Inbox(AgentCore core, Protocol protocol)
         foreach (var it in inbound)
         {
             if (it.SenderId is null) people[AnonId(it)] = AnonJson(it);
+            // A sender who was suspended, or who blocked you, still has a name in your inbox.
+            else if (people[it.SenderId] is null) { var gone = AnonJson(it); gone["headline"] = "No longer available"; gone["kind"] = "gone"; people[it.SenderId] = gone; }
             var ev = await core.Evaluate(it, policy);
             intents.Add(IntentJson(it, ev, messages.GetValueOrDefault(it.Id) ?? []));
             var d = DecisionJson(it);
@@ -84,12 +88,14 @@ public sealed class Inbox(AgentCore core, Protocol protocol)
             ["answered"] = answered,
             ["sent"] = sent,
             ["stats"] = stats,
-            ["account"] = new JsonObject { ["email"] = me.Email, ["emailVerified"] = me.EmailVerified },
+            ["account"] = new JsonObject { ["email"] = me.Email, ["emailVerified"] = me.EmailVerified, ["moderator"] = moderation.IsAdmin(me), ["openReports"] = moderation.IsAdmin(me) ? await moderation.OpenReports() : 0 },
             ["social"] = new JsonObject
             {
                 ["requestsIn"] = await Db.ConnectionRequests.CountAsync(r => r.ToId == meId && r.Status == "pending"),
                 ["outgoing"] = new JsonArray((await Db.ConnectionRequests.Where(r => r.FromId == meId && r.Status == "pending").Select(r => r.ToId).ToListAsync()).Select(x => (JsonNode)x!).ToArray()),
                 ["unread"] = await Db.Notifications.CountAsync(n => n.MemberId == meId && n.ReadAt == null),
+                ["messages"] = await messaging.Unread(meId),
+                ["blocked"] = new JsonArray((await Db.Blocks.Where(b => b.MemberId == meId).Select(b => b.BlockedId).ToListAsync()).Select(x => (JsonNode)x!).ToArray()),
             },
         };
     }
@@ -288,7 +294,7 @@ public sealed class Inbox(AgentCore core, Protocol protocol)
         return (true, null);
     }
 
-    public async Task<(bool ok, string? error)> Act(string meId, Intent it, string action, string? text, string? detail)
+    public async Task<(bool ok, string? error)> Act(string meId, Intent it, string action, string? text, string? detail, string? actorId = null)
     {
         var policy = await core.PolicyFor(meId);
         var ev = await core.Evaluate(it, policy);
@@ -321,6 +327,7 @@ public sealed class Inbox(AgentCore core, Protocol protocol)
                 {
                     sender.AbuseFlags += 1;
                     sender.Reputation = Math.Max(0, sender.Reputation - 5);
+                    await moderation.ReportKnock(meId, it, text);
                 }
                 break;
             case "undo": it.Status = null; it.LaneOverride = null; it.StatusDetail = null; break;
@@ -329,6 +336,8 @@ public sealed class Inbox(AgentCore core, Protocol protocol)
         it.UpdatedAt = DateTime.UtcNow;
         core.Log(it, it.LaneOverride ?? ev.Lane, ev.Score, action, it.StatusDetail ?? ev.Why, policy.Version, meId);
         await Db.SaveChangesAsync();
+        // An answer to a member carries on as a normal conversation.
+        if (action is "reply" or "schedule" or "intro" && (text ?? (action == "schedule" ? it.StatusDetail : null)) is { } answer) await messaging.ContinueKnock(it, answer, actorId);
         return (true, null);
     }
 

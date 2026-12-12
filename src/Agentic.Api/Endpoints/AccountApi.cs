@@ -40,6 +40,7 @@ public static class AccountApi
         {
             var (m, error) = await emails.Reset(body.Token, body.Password);
             if (m is null) return Results.BadRequest(new { error });
+            if (m.SuspendedAt is not null) return AppApi.Suspended(m);
             await AppApi.SignIn(ctx, m);
             return Results.Ok(new { id = m.Id });
         });
@@ -100,6 +101,15 @@ public static class AccountApi
             return Results.Ok(View(m, sender));
         });
 
+        me.MapPut("/message-emails", async (DigestBody body, ClaimsPrincipal user, AgenticDb db, IEmailSender sender) =>
+        {
+            var m = await db.Members.FindAsync(Id(user));
+            if (m is null) return Results.NotFound();
+            m.MessageEmails = body.Enabled;
+            await db.SaveChangesAsync();
+            return Results.Ok(View(m, sender));
+        });
+
         // "Send me one now", to see what it looks like. Counts as today's digest.
         me.MapPost("/digest/send", async (ClaimsPrincipal user, AgenticDb db, Digests digests) =>
         {
@@ -118,6 +128,7 @@ public static class AccountApi
         hasPassword = m.PasswordHash is not null,
         google = m.GoogleSubject is not null,
         digestEnabled = m.DigestEnabled,
+        messageEmails = m.MessageEmails,
         lastDigestAt = m.LastDigestAt,
         emailDelivers = sender.Delivers,
         devAccount = m.Email is null,
@@ -129,8 +140,8 @@ public static class AccountApi
         var id = ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
         if (id is null) return;
         var db = ctx.HttpContext.RequestServices.GetRequiredService<AgenticDb>();
-        var stamp = db.Members.Where(m => m.Id == id).Select(m => new { m.SecurityStamp }).FirstOrDefault();
-        if (stamp is null || (stamp.SecurityStamp ?? "") != (ctx.Principal!.FindFirstValue(AppApi.StampClaim) ?? ""))
+        var stamp = db.Members.Where(m => m.Id == id).Select(m => new { m.SecurityStamp, m.SuspendedAt }).FirstOrDefault();
+        if (stamp is null || stamp.SuspendedAt is not null || (stamp.SecurityStamp ?? "") != (ctx.Principal!.FindFirstValue(AppApi.StampClaim) ?? ""))
         {
             ctx.RejectPrincipal();
             await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

@@ -46,6 +46,7 @@ public static class GoogleAuthApi
             if (member is not null)
             {
                 await ctx.SignOutAsync(ExternalScheme);
+                if (member.SuspendedAt is not null) return Results.Redirect("/#signin.suspended");
                 await AppApi.SignIn(ctx, member);
                 return Results.Redirect("/#feed");
             }

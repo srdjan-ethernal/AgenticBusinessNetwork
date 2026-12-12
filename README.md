@@ -26,6 +26,10 @@ screens it against the recipient's own policy and routes it. The name comes from
 | `#network`, `#notifications` | Agent-screened invitations, people you may know, agent notifications |
 | `#company.<id>` | Company page: what the company offers and looks for, its people, its agent address; admins manage it as the company |
 | `#find` | Find people and businesses by what they offer, look for and do, plus "Matches for you" |
+| `#messages` / `#messages.<id>` | Direct messages between connections, with companies, and after an answered Knock or a job application |
+| `#jobs`, `#jobs.mine`, `#job.<id>` | Open jobs (public), your applications, one posting with its applicants for the company's admins |
+| `#moderation` | Reports, members and history, for the people in `ADMIN_EMAILS` only |
+| `#privacy`, `#terms` | The legal pages, also at `/privacy` and `/terms` without JavaScript |
 | `#contacts` | Import LinkedIn connections (data export .zip or Connections.csv) and invite them by email or personal link |
 | `#invite.<code>`, `#optout.<code>` | The invited person: prefilled sign-up that connects both agents, or stop all invitations |
 | `#pricing` | Plans from the business model (indicative pricing) |
@@ -88,6 +92,19 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
   JPEG/PNG/WebP image up to 2 MB, resized in the browser), likes and comments. `GET /api/feed` shows your posts,
   your connections' posts and the posts of the companies you work at or manage, newest first, 20 per page.
   `GET /api/notifications` covers invitations, accepted invitations, likes and comments.
+- **Messages:** `/api/messages` lists conversations, `/api/messages/with/{id}` reads and writes. Connections write freely;
+  others only after an answered Knock, between a company and its followers, staff or applicants. At most three
+  messages before the other side answers. Messages still unread after 15 minutes go out as one email per conversation.
+- **Jobs:** a company posts with `POST /api/jobs` (open for 60 days, share link `/job/{id}`), people apply with
+  `POST /api/jobs/{id}/apply` by answering each requirement. `JobMatch` compares the answers and the profile with the
+  requirements by fixed rules; the score only sorts the list and never rejects anybody. With a Claude key the company
+  also gets a neutral summary and interview questions. Applicants are told about an interview, hiring or rejection.
+- **Safety:** `POST /api/blocks/{id}` ends every contact both ways; `POST /api/reports` sends a post, comment, message,
+  Knock, job or profile to the moderators, with a copy of the text. Moderators (`Admin:Emails`, confirmed address)
+  dismiss, remove or suspend under `/api/admin/*`; the person is told why, and every decision is logged.
+- **Your data:** `GET /api/account/export` is a ZIP with everything about the member, `POST /api/account/delete` removes
+  the account and everything tied to it at once (`Services/MyData.cs`; a test scans every table for leftovers, so a
+  new table must be added there). The texts are in `js/legal/`, filled from `Legal:Operator`, `Address` and `Contact`.
 - **Business profiles and Find:** members list what they offer and what they are looking for, their industries
   and website. `GET /api/directory?q=&industry=` searches every profile; `GET /api/directory/matches` pairs
   what you need with what others offer (and the other way round).
@@ -106,7 +123,7 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
 
 ```
 dotnet run --project src/Agentic.Api     # http://localhost:5320, serves the web client in live mode
-dotnet test                              # 88 tests
+dotnet test                              # 123 tests
 ```
 
 The same `index.html` runs in two modes: **live** when served by the API (data from the server, real

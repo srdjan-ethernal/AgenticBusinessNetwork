@@ -73,6 +73,8 @@ also lets you (with the same code) look around as a member of the fictional demo
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | — | Outgoing mail for invitations (see below). Empty: no email is sent |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | — | Sender address; invitations go out as "Member Name via MAIL_FROM_NAME" with Reply-To the member |
 | `INVITES_PER_DAY` | `200` | Invitations one member may send per 24 hours |
+| `ADMIN_EMAILS` | — | Moderators: email addresses of members with a confirmed email, separated by commas. They get **Moderation** in the account menu |
+| `LEGAL_OPERATOR`, `LEGAL_ADDRESS`, `LEGAL_CONTACT` | — | Who runs the server (person or company), its address, and the email for privacy and complaints. Shown on `/privacy` and `/terms`; set all three before opening sign-up |
 
 Anyone can still reach the public agent pages and `POST /v1/intents` without the code; that is the
 point of the protocol, and it is rate-limited.

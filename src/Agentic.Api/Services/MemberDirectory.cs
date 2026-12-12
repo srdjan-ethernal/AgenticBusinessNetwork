@@ -78,7 +78,7 @@ public sealed partial class MemberDirectory(AgenticDb db)
 
     private async Task<List<Profile>> Load(string meId)
     {
-        var members = await db.Members.AsNoTracking().Where(m => m.Id != meId && (m.Kind == "person" || m.Kind == "company")).ToListAsync();
+        var members = await db.Members.AsNoTracking().Where(m => m.Id != meId && (m.Kind == "person" || m.Kind == "company") && !db.HiddenFrom(meId).Contains(m.Id)).ToListAsync();
         return members.Select(Parse).ToList();
     }
 
@@ -88,7 +88,7 @@ public sealed partial class MemberDirectory(AgenticDb db)
         string Items(string key) => string.Join(" ", (p[key] as JsonArray ?? []).Select(i => (string?)i?["title"] + " " + (string?)i?["desc"]));
         var text = string.Join(" ", m.Name, m.Headline, (string?)p["about"], (string?)p["loc"], Items("offers"), Items("needs"),
             string.Join(" ", Strings(p["skills"])), string.Join(" ", Strings(p["topics"])),
-            string.Join(" ", (p["exp"] as JsonArray ?? []).Select(e => (string?)e?["title"] + " " + (string?)e?["company"])));
+            string.Join(" ", (p["exp"] as JsonArray ?? []).Select(e => (string?)e?["title"] + " " + (string?)e?["company"] + " " + (string?)e?["desc"])));
         return new Profile(m, p, text, Words(Items("offers")), Words(Items("needs")));
     }
 
@@ -96,7 +96,10 @@ public sealed partial class MemberDirectory(AgenticDb db)
         x.Member.Id, x.Member.Kind, x.Member.Name, x.Member.Headline, x.P["photo"]?.DeepClone(), x.P["c"]?.DeepClone(), (string?)x.P["loc"],
         Strings(x.P["topics"]), Titles(x.P["offers"]), Titles(x.P["needs"]), (string?)x.P["website"], score, why);
 
-    private static HashSet<string> Words(string? text) =>
+    /// <summary>Everything the profile says, as plain text.</summary>
+    internal static string ProfileText(Member m) => Parse(m).Text;
+
+    internal static HashSet<string> Words(string? text) =>
         Word().Matches(text ?? "").Select(m => m.Value.ToLowerInvariant()).Where(w => w.Length >= 3 && !Stop.Contains(w))
             .Select(Stem).ToHashSet();
 

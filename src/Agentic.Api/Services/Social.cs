@@ -19,7 +19,7 @@ public sealed class Social(AgenticDb db)
     {
         if (me == other) return ("", "You can’t connect with yourself.");
         var target = await db.Members.FindAsync(other);
-        if (target is null || target.Kind != "person" || target.Email is null) return ("", "You can only connect with people on Knockero.");
+        if (target is null || target.Kind != "person" || target.Email is null || target.SuspendedAt is not null || await db.BlockedBetween(me, other)) return ("", "You can only connect with people on Knockero.");
         if (await db.Relationships.AnyAsync(r => r.MemberId == me && r.OtherId == other && r.Degree == "1st")) return ("connected", null);
         var theirs = await db.ConnectionRequests.FirstOrDefaultAsync(r => r.FromId == other && r.ToId == me && r.Status == "pending");
         if (theirs is not null) { await Accept(theirs); return ("connected", null); }
@@ -65,7 +65,7 @@ public sealed class Social(AgenticDb db)
     {
         var incoming = await db.ConnectionRequests.AsNoTracking().Where(r => r.ToId == me && r.Status == "pending").OrderByDescending(r => r.CreatedAt).Take(100).ToListAsync();
         var outgoing = await db.ConnectionRequests.AsNoTracking().Where(r => r.FromId == me && r.Status == "pending").Select(r => r.ToId).ToListAsync();
-        var people = await People(incoming.Select(r => r.FromId));
+        var people = await People(me, incoming.Select(r => r.FromId));
         return new
         {
             incoming = incoming.Where(r => people.ContainsKey(r.FromId)).Select(r => new { id = r.Id, from = people[r.FromId], note = r.Note, at = r.CreatedAt }),
@@ -119,7 +119,7 @@ public sealed class Social(AgenticDb db)
         authors.AddRange(await db.OrgAdmins.Where(a => a.MemberId == me).Select(a => a.OrgId).ToListAsync());
         authors.AddRange(await db.CompanyFollows.Where(f => f.MemberId == me).Select(f => f.CompanyId).ToListAsync());
         authors = authors.Distinct().ToList();
-        var q = db.Posts.AsNoTracking().Where(p => authors.Contains(p.AuthorId));
+        var q = db.Posts.AsNoTracking().Where(p => authors.Contains(p.AuthorId) && !db.HiddenFrom(me).Contains(p.AuthorId));
         if (before is long b) q = q.Where(p => p.Id < b);
         return await Shape(me, await q.OrderByDescending(p => p.Id).Take(PageSize).ToListAsync());
     }
@@ -137,7 +137,7 @@ public sealed class Social(AgenticDb db)
     /// <summary>A post's image. Without a signed-in viewer only company posts are shown (company pages are public).</summary>
     public async Task<(byte[] bytes, string type)?> Image(long postId, bool signedIn)
     {
-        var p = await db.Posts.AsNoTracking().Where(x => x.Id == postId && (signedIn || db.Members.Any(m => m.Id == x.AuthorId && m.Kind == "company")))
+        var p = await db.Posts.AsNoTracking().Where(x => x.Id == postId && db.Members.Any(m => m.Id == x.AuthorId && m.SuspendedAt == null && (signedIn || m.Kind == "company")))
             .Select(x => new { x.Image, x.ImageType }).FirstOrDefaultAsync();
         return p?.Image is { } img ? (img, p.ImageType ?? "image/jpeg") : null;
     }
@@ -148,7 +148,7 @@ public sealed class Social(AgenticDb db)
         var likes = await db.PostLikes.AsNoTracking().Where(l => ids.Contains(l.PostId)).GroupBy(l => l.PostId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         var liked = (await db.PostLikes.AsNoTracking().Where(l => ids.Contains(l.PostId) && l.MemberId == me).Select(l => l.PostId).ToListAsync()).ToHashSet();
         var comments = await db.PostComments.AsNoTracking().Where(c => ids.Contains(c.PostId)).GroupBy(c => c.PostId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
-        var people = await People(posts.Select(p => p.AuthorId));
+        var people = await People(me, posts.Select(p => p.AuthorId));
         return posts.Where(p => people.ContainsKey(p.AuthorId)).Select(p => (object)new
         {
             id = p.Id, author = people[p.AuthorId], text = p.Text, at = p.CreatedAt,
@@ -161,7 +161,7 @@ public sealed class Social(AgenticDb db)
 
     public async Task<(bool liked, int count)?> ToggleLike(string me, long postId)
     {
-        var post = await db.Posts.FindAsync(postId);
+        var post = await Visible(me, postId);
         if (post is null) return null;
         var like = await db.PostLikes.FindAsync(postId, me);
         if (like is null)
@@ -175,11 +175,13 @@ public sealed class Social(AgenticDb db)
         return (like is null, await db.PostLikes.CountAsync(l => l.PostId == postId));
     }
 
-    public async Task<List<object>?> Comments(long postId)
+    private Task<Post?> Visible(string me, long postId) => db.Posts.FirstOrDefaultAsync(p => p.Id == postId && !db.HiddenFrom(me).Contains(p.AuthorId));
+
+    public async Task<List<object>?> Comments(string me, long postId)
     {
-        if (!await db.Posts.AnyAsync(p => p.Id == postId)) return null;
+        if (await Visible(me, postId) is null) return null;
         var list = await db.PostComments.AsNoTracking().Where(c => c.PostId == postId).OrderBy(c => c.Id).Take(200).ToListAsync();
-        var people = await People(list.Select(c => c.AuthorId));
+        var people = await People(me, list.Select(c => c.AuthorId));
         return list.Where(c => people.ContainsKey(c.AuthorId)).Select(c => (object)new { id = c.Id, author = people[c.AuthorId], text = c.Text, at = c.CreatedAt }).ToList();
     }
 
@@ -188,7 +190,7 @@ public sealed class Social(AgenticDb db)
         var t = (text ?? "").Trim();
         if (t.Length == 0) return "Write a comment first.";
         if (t.Length > MaxComment) return "Keep comments under 1,250 characters.";
-        var post = await db.Posts.FindAsync(postId);
+        var post = await Visible(me, postId);
         if (post is null) return "Post not found.";
         db.PostComments.Add(new PostComment { PostId = postId, AuthorId = me, Text = t, CreatedAt = DateTime.UtcNow });
         if (post.AuthorId != me) Notify(post.AuthorId, "comment", me, postId);
@@ -218,12 +220,14 @@ public sealed class Social(AgenticDb db)
     public async Task<List<object>> Notifications(string me)
     {
         var list = await db.Notifications.AsNoTracking().Where(n => n.MemberId == me).OrderByDescending(n => n.Id).Take(50).ToListAsync();
-        var people = await People(list.Select(n => n.ActorId));
+        var people = await People(me, list.Select(n => n.ActorId));
+        var jobs = await db.Jobs.AsNoTracking().Where(j => list.Select(n => n.JobId).Contains(j.Id)).ToDictionaryAsync(j => j.Id, j => j.Title);
         var snippets = await db.Posts.AsNoTracking().Where(p => list.Select(n => n.PostId).Contains(p.Id)).Select(p => new { p.Id, p.Text }).ToDictionaryAsync(p => p.Id, p => p.Text.Length > 80 ? p.Text[..80] + "…" : p.Text);
         return list.Where(n => people.ContainsKey(n.ActorId)).Select(n => (object)new
         {
             id = n.Id, kind = n.Kind, actor = people[n.ActorId], postId = n.PostId,
             post = n.PostId is long pid ? snippets.GetValueOrDefault(pid) : null, at = n.CreatedAt, unread = n.ReadAt is null,
+            jobId = n.JobId, job = n.JobId is long jid ? jobs.GetValueOrDefault(jid) : null,
         }).ToList();
     }
 
@@ -232,10 +236,11 @@ public sealed class Social(AgenticDb db)
 
     // ---------- helpers ----------
 
-    private async Task<Dictionary<string, object>> People(IEnumerable<string> ids)
+    /// <summary>Author cards. Suspended and blocked members are left out, and whatever they wrote with them.</summary>
+    private async Task<Dictionary<string, object>> People(string me, IEnumerable<string> ids)
     {
         var set = ids.Distinct().ToList();
-        var members = await db.Members.AsNoTracking().Where(m => set.Contains(m.Id)).ToListAsync();
+        var members = await db.Members.AsNoTracking().Where(m => set.Contains(m.Id) && !db.HiddenFrom(me).Contains(m.Id)).ToListAsync();
         return members.ToDictionary(m => m.Id, m =>
         {
             var p = JsonNode.Parse(m.ProfileJson) as JsonObject ?? [];

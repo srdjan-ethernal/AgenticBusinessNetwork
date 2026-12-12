@@ -55,6 +55,7 @@ public static class AppApi
         {
             var m = await accounts.LogIn(req);
             if (m is null) return Results.Json(new { error = "That email and password don't match an account." }, statusCode: StatusCodes.Status401Unauthorized);
+            if (m.SuspendedAt is not null) return Suspended(m);
             await SignIn(ctx, m);
             return Results.Ok(new { id = m.Id });
         });
@@ -115,7 +116,7 @@ public static class AppApi
         {
             var it = await inbox.Find(Id(user), id);
             if (it is null) return Results.NotFound();
-            var (ok, error) = await inbox.Act(Id(user), it, req.Action ?? "", req.Text, req.Detail);
+            var (ok, error) = await inbox.Act(Id(user), it, req.Action ?? "", req.Text, req.Detail, user.FindFirstValue(CompaniesApi.ActorClaim));
             return ok ? Results.Json(await inbox.Bootstrap(Id(user)), Json.Web) : Results.BadRequest(new { error });
         });
 
@@ -130,6 +131,11 @@ public static class AppApi
 
     internal static bool CodeMatches(string? given, string expected) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given ?? ""), Encoding.UTF8.GetBytes(expected));
+
+    internal static IResult Suspended(Member m) => Results.Json(new
+    {
+        error = "This account is suspended" + (m.SuspendedReason is null ? "." : ": " + m.SuspendedReason.TrimEnd('.') + ".") + " The terms of use explain how to ask for another look.",
+    }, statusCode: StatusCodes.Status403Forbidden);
 
     internal const string StampClaim = "abn:stamp";
 

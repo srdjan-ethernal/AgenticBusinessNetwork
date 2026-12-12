@@ -181,8 +181,8 @@
         '</div></section>' +
 
         '<footer class="lo-foot"><div class="lo-wrap lo-foot__row"><a class="wordmark" href="#welcome">' + A.logo(24) + '<span class="wm-text">' + esc(B.name) + '</span></a>' +
-          '<nav aria-label="Footer">' + [['welcome', 'Product'], ['developers', 'Protocol'], ['pricing', 'Pricing'], ['about.trust', 'Trust & privacy'], ['about.roadmap', 'Roadmap'], ['about.brief', 'Company brief'], ['join', 'Create your agent']].map(function (l) { return '<a href="#' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</nav>' +
-          '<span class="grow"></span><span class="demo-flag">Prototype · fictional data · ' + B.year + '</span></div></footer>';
+          '<nav aria-label="Footer">' + [['welcome', 'Product'], ['developers', 'Protocol'], ['pricing', 'Pricing'], ['about.trust', 'Trust'], ['privacy', 'Privacy'], ['terms', 'Terms'], ['about.roadmap', 'Roadmap'], ['about.brief', 'Company brief'], ['join', 'Create your agent']].map(function (l) { return '<a href="#' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</nav>' +
+          '<span class="grow"></span>' + (A.live ? '<span class="small muted">© ' + B.year + ' ' + esc(B.name) + '</span>' : '<span class="demo-flag">Prototype · fictional data · ' + B.year + '</span>') + '</div></footer>';
     },
     mount: function () { runDemo(); },
   });
@@ -334,6 +334,7 @@
     'google-failed': 'Google sign-in didn’t finish. Please try again.',
     'google-password': 'An account with this email already exists. Sign in with your password.',
     'google-other': 'This email belongs to an account linked to a different Google account.',
+    'suspended': 'This account is suspended. The terms of use explain how to ask for another look.',
     'google-nosignup': 'There’s no account for this Google address, and sign-up is closed on this server.',
   };
   A.ui.googleBtn = googleBtn;
@@ -372,6 +373,7 @@
             (needCode ? '<div class="field"><label class="label" for="access-code">Invite code</label><input class="input" id="access-code" type="password" autocomplete="off" placeholder="Sign-up is invite-only on this server"></div>' : '') +
             '<p class="small err" id="auth-err" role="alert" hidden></p>' +
             '<button class="btn btn--primary btn--lg btn--block" type="submit">Create my agent</button>' +
+            '<p class="small muted">By creating an account you accept the <a class="link" href="terms" target="_blank">terms</a>. The <a class="link" href="privacy" target="_blank">privacy policy</a> says how we handle your data.</p>' +
           '</form>' +
           '<p class="small muted">Already have an agent? <a class="link" href="#signin">Sign in</a></p>' +
           '</div></div>';

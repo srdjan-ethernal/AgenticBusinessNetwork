@@ -30,6 +30,9 @@ public sealed class FakeAgentModel : IAgentModel
             "Take the 20-minute call.", "Hi " + input.SenderName.Split(' ')[0] + ", happy to talk. Maya"));
     }
 
+    public Task<ApplicationBrief?> Application(ApplicationInput input, string companyId, CancellationToken ct) =>
+        Task.FromResult<ApplicationBrief?>(new ApplicationBrief([input.JobTitle + ": " + input.Match.Count + " requirements compared."], ["What did you build last year?"]));
+
     public Task<ParsedIntent?> Parse(string text, string? memberId, CancellationToken ct) => Task.FromResult<ParsedIntent?>(new ParsedIntent(
         "fundraising", "Meet about our $900K pre-seed", "Cuts GPU inference cost by 38%", "meet",
         ["Hospitality & tourism", "Not a topic"], "Pre-seed", 900000, "Mars", "whenever",

@@ -38,6 +38,13 @@ builder.Services.AddScoped<Companies>();
 builder.Services.AddScoped<Social>();
 builder.Services.AddScoped<AccountEmails>();
 builder.Services.AddScoped<Digests>();
+builder.Services.AddScoped<MyData>();
+builder.Services.AddScoped<Moderation>();
+builder.Services.AddScoped<Jobs>();
+builder.Services.AddHostedService<ApplicationBriefWorker>();
+builder.Services.AddScoped<Messaging>();
+builder.Services.AddSingleton<MessageMailWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MessageMailWorker>());
 builder.Services.AddSingleton<DigestWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DigestWorker>());
 
@@ -182,6 +189,10 @@ app.MapProfileApi();
 app.MapDirectoryApi();
 app.MapCompaniesApi();
 app.MapSocialApi();
+app.MapMessagesApi();
+app.MapLegalApi(webRoot);
+app.MapModerationApi();
+app.MapJobsApi();
 
 app.Run();
 return 0;

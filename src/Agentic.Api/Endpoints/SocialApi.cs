@@ -15,11 +15,11 @@ public static class SocialApi
     {
         var api = app.MapGroup("/api").RequireAuthorization();
 
-        api.MapGet("/social/summary", async (ClaimsPrincipal user, Social social, AgenticDb db) =>
+        api.MapGet("/social/summary", async (ClaimsPrincipal user, Social social, Messaging messaging, AgenticDb db) =>
         {
             var me = Id(user);
             var requests = db.ConnectionRequests.Count(r => r.ToId == me && r.Status == "pending");
-            return Results.Ok(new { requestsIn = requests, unread = await social.Unread(me), connections = (await social.ConnectionIds(me)).Count });
+            return Results.Ok(new { requestsIn = requests, unread = await social.Unread(me), messages = await messaging.Unread(me), connections = (await social.ConnectionIds(me)).Count });
         });
 
         // ---------- connections ----------
@@ -76,10 +76,10 @@ public static class SocialApi
 
         api.MapPost("/posts/{id:long}/like", async (long id, ClaimsPrincipal user, Social social) =>
             await social.ToggleLike(Id(user), id) is { } r ? Results.Ok(new { liked = r.liked, likes = r.count }) : Results.NotFound());
-        api.MapGet("/posts/{id:long}/comments", async (long id, Social social) =>
-            await social.Comments(id) is { } list ? Results.Ok(list) : Results.NotFound());
+        api.MapGet("/posts/{id:long}/comments", async (long id, ClaimsPrincipal user, Social social) =>
+            await social.Comments(Id(user), id) is { } list ? Results.Ok(list) : Results.NotFound());
         api.MapPost("/posts/{id:long}/comments", async (long id, TextBody body, ClaimsPrincipal user, Social social) =>
-            await social.AddComment(Id(user), id, body.Text) is { } error ? Results.BadRequest(new { error }) : Results.Ok(await social.Comments(id)));
+            await social.AddComment(Id(user), id, body.Text) is { } error ? Results.BadRequest(new { error }) : Results.Ok(await social.Comments(Id(user), id)));
         api.MapDelete("/comments/{id:long}", async (long id, ClaimsPrincipal user, Social social) =>
             await social.DeleteComment(Id(user), id) ? Results.Ok(new { ok = true }) : Results.NotFound());
 

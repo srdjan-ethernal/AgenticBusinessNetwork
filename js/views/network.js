@@ -33,7 +33,7 @@
       ? '<div class="pymk">' + ids.map(function (id) {
           const u = A.P(id);
           return '<div class="pymk__c"><div class="pymk__b">' + A.avatar(u, 64) + '<a class="nm" href="#in.' + id + '">' + esc(u.name) + '</a><span class="hl clamp2">' + esc(u.headline) + '</span>' +
-            '<div class="row" style="justify-content:center;gap:6px">' + A.Posts.connectBtn(id, 'sm') + '<a class="btn btn--tertiary btn--sm" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a></div></div></div>';
+            '<div class="row" style="justify-content:center;gap:6px">' + A.Posts.connectBtn(id, 'sm') + (u.degree === '1st' ? A.Messages.btn(id, 'sm') : '<a class="btn btn--tertiary btn--sm" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a>') + '</div></div></div>';
         }).join('') + '</div>'
       : '<p class="pad muted" style="padding-top:0">You’re one of the first members. Import your LinkedIn connections to invite the people you work with.</p>';
     return '<div class="page"><div class="scaffold scaffold--lm">' + rail + '<div class="main">' +

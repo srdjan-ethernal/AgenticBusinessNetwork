@@ -34,6 +34,8 @@
       .replace(/(^|\s)#(\w+)/g, '$1<span class="link hashtag">#$2</span>');
   }
 
+  P.rich = rich;
+
   function body(p) {
     let t = p.text, more = '';
     if (t.length > 320 && !expanded[p.id]) {
@@ -52,6 +54,7 @@
         const canDel = c.author.id === A.me || p.mine;
         return '<div class="cmt">' + av(c.author, 36) + '<div class="cmt__b"><div class="row between" style="align-items:flex-start"><span class="grow"><a class="b" href="#in.' + esc(c.author.id) + '" style="color:var(--fg)">' + esc(c.author.name) + '</a><span class="small muted clamp1" style="display:block">' + esc(c.author.headline) + '</span></span><span class="small faint">' + when(c.at) + '</span>' +
           (canDel ? '<button class="iconbtn" data-act="lp-cdel" data-id="' + c.id + '" data-post="' + p.id + '" aria-label="Delete comment" title="Delete comment">' + I('x', 'ico-16') + '</button>' : '') +
+          (c.author.id !== A.me && A.ui.reportBtn ? A.ui.reportBtn('comment', c.id) : '') +
           '</div><div class="post__body" style="padding:4px 0 0">' + rich(c.text) + '</div></div></div>';
       }).join('')) + '</div>';
   }
@@ -64,7 +67,7 @@
     return '<article class="card post" data-post="' + p.id + '">' +
       '<div class="post__hd"><a href="' + href + '" aria-label="' + esc(a.name) + '">' + av(a, 44) + '</a>' +
         '<div class="post__who"><a class="nm" href="' + href + '">' + esc(a.name) + '</a><span class="hl clamp1">' + esc(a.headline) + '</span>' + (signedIn ? '<a class="tm" href="#post.' + p.id + '" style="color:inherit">' + when(p.at) + '</a>' : '<span class="tm">' + when(p.at) + '</span>') + '</div>' +
-        (p.mine ? '<button class="iconbtn" data-act="lp-del" data-id="' + p.id + '" aria-label="Delete post" title="Delete post">' + I('x', 'ico-20') + '</button>' : '') +
+        (p.mine ? '<button class="iconbtn" data-act="lp-del" data-id="' + p.id + '" aria-label="Delete post" title="Delete post">' + I('x', 'ico-20') + '</button>' : A.ui.postMenu ? A.ui.postMenu(p) : '') +
       '</div>' + body(p) +
       (p.image ? '<div class="post__media"><img class="post__img" src="' + esc(p.image) + '" alt="" loading="lazy" decoding="async"></div>' : '') +
       '<div class="post__foot">' +
@@ -363,6 +366,10 @@
       like: [who + ' liked your post' + snip, 'post.' + n.postId],
       comment: [who + ' commented on your post' + snip, 'post.' + n.postId],
       follow: [who + ' started following your page.', 'in.' + n.actor.id],
+      application: [who + ' applied for ' + esc(n.job || 'a job') + '.', 'job.' + n.jobId],
+      'job-interview': [who + ' wants to talk to you about ' + esc(n.job || 'a job') + '.', 'job.' + n.jobId],
+      'job-hired': [who + ' chose you for ' + esc(n.job || 'a job') + '. Congratulations!', 'job.' + n.jobId],
+      'job-rejected': [who + ' went on with other candidates for ' + esc(n.job || 'a job') + '.', 'job.' + n.jobId],
     }[n.kind] || [who, 'feed'];
   }
   function notesHtml(list) {
@@ -397,7 +404,7 @@
   setInterval(function () {
     if (!A.live || !A.S.signedIn || !A.social || document.visibilityState !== 'visible') return;
     call('GET', 'api/social/summary').then(function (s) {
-      A.social.requestsIn = s.requestsIn; A.social.unread = s.unread; A.updateBadges();
+      A.social.requestsIn = s.requestsIn; A.social.unread = s.unread; A.social.messages = s.messages; A.updateBadges();
     }, function () { /* signed out or offline */ });
   }, 60000);
 })(window.ABN);

@@ -22,6 +22,10 @@ services:
       Email__FromAddress: ${MAIL_FROM:-no-reply@localhost}
       Email__FromName: ${MAIL_FROM_NAME:-Knockero}
       Invites__PerDay: ${INVITES_PER_DAY:-200}
+      Admin__Emails: ${ADMIN_EMAILS:-}
+      Legal__Operator: ${LEGAL_OPERATOR:-}
+      Legal__Address: ${LEGAL_ADDRESS:-}
+      Legal__Contact: ${LEGAL_CONTACT:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
       AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD:-5}

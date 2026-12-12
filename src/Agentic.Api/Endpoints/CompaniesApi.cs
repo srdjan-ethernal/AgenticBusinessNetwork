@@ -15,7 +15,7 @@ public static class CompaniesApi
 
     /// <summary>Routes where an admin may act as a company: its inbox, policy, profile and searches.
     /// Everything personal (account, contacts, sign-in) always uses the signed-in person.</summary>
-    private static readonly string[] ActingPaths = ["/api/bootstrap", "/api/policy", "/api/intents", "/api/profile", "/api/directory", "/api/feed", "/api/posts", "/api/comments", "/api/members", "/api/notifications", "/api/social", "/api/connections"];
+    private static readonly string[] ActingPaths = ["/api/bootstrap", "/api/policy", "/api/intents", "/api/profile", "/api/directory", "/api/feed", "/api/posts", "/api/comments", "/api/members", "/api/notifications", "/api/social", "/api/connections", "/api/messages", "/api/blocks", "/api/reports", "/api/jobs"];
 
     /// <summary>With header X-Act-As: {companyId}, a company admin's request runs as the company.</summary>
     public static async Task ActAs(HttpContext ctx, Func<Task> next)
@@ -31,6 +31,12 @@ public static class CompaniesApi
                 {
                     ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                     await ctx.Response.WriteAsJsonAsync(new { error = "You don’t manage this company page." });
+                    return;
+                }
+                if (await db.Members.AnyAsync(m => m.Id == asId && m.SuspendedAt != null))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await ctx.Response.WriteAsJsonAsync(new { error = "This company page is suspended." });
                     return;
                 }
                 ctx.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, asId), new Claim(ActorClaim, me)], "acting"));
@@ -75,7 +81,7 @@ public static class CompaniesApi
             await companies.Page(id, user.Identity?.IsAuthenticated == true ? Id(user) : null) is { } page ? Results.Ok(page) : Results.NotFound(new { error = "This company page doesn’t exist." }));
         app.MapGet("/api/companies/{id}/posts", async (string id, long? before, ClaimsPrincipal user, AgenticDb db, Social social) =>
         {
-            if (!await db.Members.AnyAsync(m => m.Id == id && m.Kind == "company")) return Results.NotFound();
+            if (!await db.Members.AnyAsync(m => m.Id == id && m.Kind == "company" && m.SuspendedAt == null)) return Results.NotFound();
             return Results.Ok(await social.ByAuthor(user.Identity?.IsAuthenticated == true ? Id(user) : "", id, before));
         });
 
@@ -83,19 +89,25 @@ public static class CompaniesApi
         // description here; browsers go straight on to the page in the app.
         app.MapGet("/company/{id}", async (string id, AgenticDb db, HttpContext ctx) =>
         {
-            var c = await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.Kind == "company");
+            var c = await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.Kind == "company" && m.SuspendedAt == null);
             var target = "/#company." + Uri.EscapeDataString(id);
             if (c is null) return Results.Redirect(target);
-            var url = $"{ctx.Request.Scheme}://{ctx.Request.Host}/company/{Uri.EscapeDataString(id)}";
-            var title = Html(c.Name + " · Knockero");
-            var desc = Html(c.Headline);
+            return SharePage(ctx, "/company/" + Uri.EscapeDataString(id), target, c.Name, c.Headline);
+        });
+    }
+
+    /// <summary>A page for link previews that sends browsers on to <paramref name="target"/> in the app.</summary>
+    public static IResult SharePage(HttpContext ctx, string path, string target, string name, string description)
+    {
+            var url = $"{ctx.Request.Scheme}://{ctx.Request.Host}{path}";
+            var title = Html(name + " · Knockero");
+            var desc = Html(description);
             var html = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + title + "</title>" +
                 "<meta name=\"description\" content=\"" + desc + "\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Knockero\">" +
                 "<meta property=\"og:title\" content=\"" + title + "\"><meta property=\"og:description\" content=\"" + desc + "\"><meta property=\"og:url\" content=\"" + Html(url) + "\">" +
                 "<link rel=\"canonical\" href=\"" + Html(url) + "\"><meta http-equiv=\"refresh\" content=\"0;url=" + Html(target) + "\">" +
-                "</head><body><p><a href=\"" + Html(target) + "\">" + Html(c.Name) + " on Knockero</a></p></body></html>";
+                "</head><body><p><a href=\"" + Html(target) + "\">" + Html(name) + " on Knockero</a></p></body></html>";
             return Results.Content(html, "text/html; charset=utf-8");
-        });
     }
 
     private static string Html(string? s) => (s ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");

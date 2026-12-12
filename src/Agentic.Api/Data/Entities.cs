@@ -27,12 +27,17 @@ public sealed class Member
     public string? SecurityStamp { get; set; }
     /// <summary>Daily email digest of what the agent screened (sent at the start of the owner's working day).</summary>
     public bool DigestEnabled { get; set; } = true;
+    /// <summary>Email me when direct messages stay unread.</summary>
+    public bool MessageEmails { get; set; } = true;
     public DateTime? LastDigestAt { get; set; }
-    /// <summary>Lets the one-click link in a digest turn digests off without signing in.</summary>
+    /// <summary>Lets the one-click link in a digest (or a message email) turn them off without signing in.</summary>
     public string? DigestToken { get; set; }
     /// <summary>Profile fields the web client renders (colors, about, experience…), stored as a JSON document.</summary>
     public string ProfileJson { get; set; } = "{}";
     public DateTime CreatedAt { get; set; }
+    /// <summary>Set by a moderator: the member can't sign in and nobody sees them, their posts or their agent.</summary>
+    public DateTime? SuspendedAt { get; set; }
+    public string? SuspendedReason { get; set; }
 }
 
 public sealed class Organization
@@ -312,10 +317,129 @@ public sealed class Notification
 {
     public long Id { get; set; }
     public string MemberId { get; set; } = "";
-    /// <summary>connect · accepted · like · comment</summary>
+    /// <summary>connect · accepted · like · comment · follow · application · job-interview · job-hired · job-rejected</summary>
     public string Kind { get; set; } = "";
     public string ActorId { get; set; } = "";
     public long? PostId { get; set; }
+    public long? JobId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ReadAt { get; set; }
+}
+
+/// <summary>A direct conversation between two members (people or company pages). AId sorts before BId, so there is one per pair.</summary>
+public sealed class Conversation
+{
+    public long Id { get; set; }
+    public string AId { get; set; } = "";
+    public string BId { get; set; } = "";
+    public string StartedById { get; set; } = "";
+    /// <summary>The Knock this conversation grew out of, when there was one.</summary>
+    public string? IntentId { get; set; }
+    public long LastId { get; set; }
+    public DateTime LastAt { get; set; }
+    public string LastFromId { get; set; } = "";
+    public string LastText { get; set; } = "";
+    // Newest message each side has read, and the newest one each side was emailed about.
+    public long AReadId { get; set; }
+    public long BReadId { get; set; }
+    public long AMailedId { get; set; }
+    public long BMailedId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class DirectMessage
+{
+    public long Id { get; set; }
+    public long ConversationId { get; set; }
+    public string FromId { get; set; } = "";
+    /// <summary>The admin who wrote it, when it was sent as a company page.</summary>
+    public string? ById { get; set; }
+    public string Text { get; set; } = "";
+    public DateTime At { get; set; }
+}
+
+/// <summary>A member blocked another: no messages, requests or Knocks between them, and neither sees the other's posts.</summary>
+public sealed class MemberBlock
+{
+    public string MemberId { get; set; } = "";
+    public string BlockedId { get; set; } = "";
+    public DateTime At { get; set; }
+}
+
+/// <summary>Somebody told the moderators about a post, comment, message, Knock, job or member.</summary>
+public sealed class Report
+{
+    public long Id { get; set; }
+    public string ReporterId { get; set; } = "";
+    /// <summary>post · comment · message · knock · job · member</summary>
+    public string Kind { get; set; } = "";
+    public string TargetId { get; set; } = "";
+    /// <summary>Who is responsible for the reported thing.</summary>
+    public string SubjectId { get; set; } = "";
+    public string Reason { get; set; } = "";
+    public string? Note { get; set; }
+    /// <summary>The reported text as it was, in case it is edited or deleted.</summary>
+    public string Snapshot { get; set; } = "";
+    /// <summary>open · dismissed · removed · suspended</summary>
+    public string Status { get; set; } = "open";
+    public DateTime At { get; set; }
+    public string? HandledById { get; set; }
+    public DateTime? HandledAt { get; set; }
+}
+
+/// <summary>What a moderator did, to whom and why.</summary>
+public sealed class ModerationAction
+{
+    public long Id { get; set; }
+    public string AdminId { get; set; } = "";
+    /// <summary>dismiss · remove · suspend · restore</summary>
+    public string Action { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string TargetId { get; set; } = "";
+    public string SubjectId { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTime At { get; set; }
+}
+
+/// <summary>A job a company posted. Public while it is open; it closes by itself at <see cref="ExpiresAt"/>.</summary>
+public sealed class JobPosting
+{
+    public long Id { get; set; }
+    public string CompanyId { get; set; } = "";
+    /// <summary>The admin who posted it.</summary>
+    public string? CreatedById { get; set; }
+    public string Title { get; set; } = "";
+    public string Location { get; set; } = "";
+    /// <summary>onsite · hybrid · remote</summary>
+    public string Mode { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string? Pay { get; set; }
+    public string Description { get; set; } = "";
+    /// <summary>Requirements, as JSON lists of short sentences. Applicants answer each one.</summary>
+    public string MustJson { get; set; } = "[]";
+    public string NiceJson { get; set; } = "[]";
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? ClosedAt { get; set; }
+}
+
+public sealed class JobApplication
+{
+    public long Id { get; set; }
+    public long JobId { get; set; }
+    public string MemberId { get; set; } = "";
+    public string Letter { get; set; } = "";
+    /// <summary>0 to 100 by the fixed rules in JobMatch; null when the job lists no requirements. Only sorts the list.</summary>
+    public int? Score { get; set; }
+    public string MatchJson { get; set; } = "[]";
+    /// <summary>new · shortlisted · interview · hired · rejected</summary>
+    public string Status { get; set; } = "new";
+    /// <summary>What the company wrote with its decision; the applicant sees it.</summary>
+    public string? Note { get; set; }
+    public string? ById { get; set; }
+    public DateTime At { get; set; }
+    public DateTime? StatusAt { get; set; }
+    /// <summary>Null (no summary) · pending · ready · failed</summary>
+    public string? BriefStatus { get; set; }
+    public string? BriefJson { get; set; }
 }

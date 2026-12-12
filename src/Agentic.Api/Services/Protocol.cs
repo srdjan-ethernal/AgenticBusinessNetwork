@@ -52,7 +52,7 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
         var cat = core.Catalog;
         var address = req.Recipient?.AgentAddress?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(address)) return (400, new ProtocolError("invalid_request", "recipient.agent_address is required."));
-        var recipient = await Db.Members.FirstOrDefaultAsync(m => m.AgentAddress == address);
+        var recipient = await Db.Members.FirstOrDefaultAsync(m => m.AgentAddress == address && m.SuspendedAt == null);
         if (recipient is null) return (404, new ProtocolError("unknown_recipient", "No agent answers at " + address + "."));
         var i = req.Intent;
         var objective = i?.Objective?.Trim();
@@ -67,6 +67,7 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
         {
             sender = await Db.Members.FindAsync(senderMemberId);
             if (sender?.Id == recipient.Id) return (400, new ProtocolError("invalid_request", "You can’t send an intent to your own agent."));
+            if (sender is not null && await Db.BlockedBetween(sender.Id, recipient.Id)) return (403, new ProtocolError("blocked", recipient.Name + "’s agent doesn’t take Knocks from you."));
         }
 
         var category = i.Category is not null && cat.Categories.ContainsKey(i.Category) ? i.Category : "other";
@@ -209,7 +210,7 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
     public async Task<object?> AgentCard(string address)
     {
         address = address.Trim().ToLowerInvariant();
-        var m = await Db.Members.AsNoTracking().FirstOrDefaultAsync(x => x.AgentAddress == address);
+        var m = await Db.Members.AsNoTracking().FirstOrDefaultAsync(x => x.AgentAddress == address && x.SuspendedAt == null);
         if (m is null) return null;
         var p = await core.PolicyFor(m.Id);
         var disclose = p.Privacy.Disclose;

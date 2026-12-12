@@ -25,6 +25,13 @@ public sealed class AgenticDb(DbContextOptions<AgenticDb> options) : DbContext(o
     public DbSet<PostComment> PostComments => Set<PostComment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<CompanyFollow> CompanyFollows => Set<CompanyFollow>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<DirectMessage> DirectMessages => Set<DirectMessage>();
+    public DbSet<MemberBlock> Blocks => Set<MemberBlock>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<JobPosting> Jobs => Set<JobPosting>();
+    public DbSet<JobApplication> JobApplications => Set<JobApplication>();
+    public DbSet<ModerationAction> ModerationLog => Set<ModerationAction>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -90,5 +97,33 @@ public sealed class AgenticDb(DbContextOptions<AgenticDb> options) : DbContext(o
             e.HasIndex(x => new { x.MemberId, x.Purpose });
         });
         b.Entity<Intent>().HasIndex(x => x.BriefStatus);
+        b.Entity<Conversation>(e =>
+        {
+            e.HasIndex(x => new { x.AId, x.BId }).IsUnique();
+            e.HasIndex(x => x.BId);
+        });
+        b.Entity<DirectMessage>(e =>
+        {
+            e.HasIndex(x => x.ConversationId);
+            e.HasIndex(x => new { x.FromId, x.At });
+        });
+        b.Entity<JobPosting>(e => e.HasIndex(x => x.CompanyId));
+        b.Entity<JobApplication>(e =>
+        {
+            e.HasIndex(x => new { x.JobId, x.MemberId }).IsUnique();
+            e.HasIndex(x => x.MemberId);
+            e.HasIndex(x => x.BriefStatus);
+        });
+        b.Entity<Report>(e =>
+        {
+            e.HasIndex(x => x.Status);
+            e.HasIndex(x => x.SubjectId);
+            e.HasIndex(x => new { x.ReporterId, x.At });
+        });
+        b.Entity<MemberBlock>(e =>
+        {
+            e.HasKey(x => new { x.MemberId, x.BlockedId });
+            e.HasIndex(x => x.BlockedId);
+        });
     }
 }

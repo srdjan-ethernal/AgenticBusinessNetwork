@@ -32,6 +32,7 @@
       A.toast(id ? 'You’re now managing <b>' + esc(A.P(id).name) + '</b>.' : 'Back to your own account.', 'info');
     } catch (e) { A.toast(esc(e.message), 'warn'); }
   }
+  A.ui.actAs = switchTo;
   A.act['co-switch'] = function (el) { switchTo(el.dataset.id); };
   A.act['co-back'] = function () { switchTo(null); };
 
@@ -64,7 +65,7 @@
 
   // ---------- the page: public, at knockero.com/company/{id} (#company.{id}[.tab]) ----------
   const pages = {};   // id -> page data from the server; null when the company doesn't exist
-  const TABS = [['home', 'Home'], ['about', 'About'], ['posts', 'Posts'], ['people', 'People']];
+  const TABS = [['home', 'Home'], ['about', 'About'], ['posts', 'Posts'], ['jobs', 'Jobs'], ['people', 'People']];
   function parseArg(arg) {
     const parts = String(arg || '').split('.');
     return { id: parts[0], tab: parts[1] || 'home' };
@@ -91,6 +92,7 @@
       btns = (d.following ? '<button class="btn btn--secondary" data-act="co-follow" data-id="' + esc(id) + '" data-v="0">' + I('check', 'ico-20') + 'Following</button>'
           : '<button class="btn btn--primary" data-act="co-follow" data-id="' + esc(id) + '" data-v="1">' + I('plus', 'ico-20') + 'Follow</button>') +
         '<a class="btn btn--secondary" href="#send.' + esc(id) + '">' + I('spark', 'ico-20') + 'Knock</a>' +
+        (!L.actingAs && (d.following || d.worksHere) ? A.Messages.btn(id) : '') +
         (d.admin ? '<button class="btn btn--tertiary" data-act="co-switch" data-id="' + esc(id) + '">Manage this page</button>' : '') +
         (!L.actingAs && !d.worksHere && d.employees ? '<button class="btn btn--tertiary" data-act="co-works" data-id="' + esc(id) + '">I work here</button>' : '');
     } else {
@@ -105,9 +107,9 @@
         '<div class="phead__meta">' + ((d.topics || []).length ? '<span>' + esc(d.topics.slice(0, 2).join(' · ')) + '</span>' : '') + (d.loc ? '<span>' + esc(d.loc) + '</span>' : '') +
           count(d.followers, 'follower', 'followers') + (staff == null ? '' : '<a href="#company.' + esc(id) + '.people">' + A.fmt(staff) + (staff === 1 ? ' employee' : ' employees') + '</a>') + A.ui.siteLink(d.website) + '</div>' +
         (staff ? '<div class="row small muted" style="margin-top:10px"><span class="av-stack">' + d.employees.slice(0, 4).map(function (u) { return A.avatar(u, 24, 'av--ring'); }).join('') + '</span>' + esc(d.employees.slice(0, 2).map(function (u) { return u.name.split(' ')[0]; }).join(', ')) + (staff > 2 ? ' and ' + (staff - 2) + ' more work here' : staff === 1 ? ' works here' : ' work here') + '</div>' : '') +
-        '<div class="ptop__btns">' + btns + '<button class="btn btn--muted" data-act="copy" data-text="' + esc(pageUrl(id)) + '" data-msg="Page link copied. Anyone can open it, with or without an account.">' + I('link', 'ico-20') + 'Share</button></div></div>' +
+        '<div class="ptop__btns">' + btns + '<button class="btn btn--muted" data-act="copy" data-text="' + esc(pageUrl(id)) + '" data-msg="Page link copied. Anyone can open it, with or without an account.">' + I('link', 'ico-20') + 'Share</button>' + (A.ui.memberMenu ? A.ui.memberMenu({ id: id, name: d.name, kind: 'company' }) : '') + '</div></div>' +
       '<nav class="tabs" aria-label="Company page">' + TABS.concat(d.admin ? [['admin', 'Admin']] : []).map(function (t) {
-        return '<a class="tab' + (t[0] === tab ? ' is-on' : '') + '" href="#company.' + esc(id) + (t[0] === 'home' ? '' : '.' + t[0]) + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + '</a>';
+        return '<a class="tab' + (t[0] === tab ? ' is-on' : '') + '" href="#company.' + esc(id) + (t[0] === 'home' ? '' : '.' + t[0]) + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'jobs' && d.jobs ? ' (' + d.jobs + ')' : '') + '</a>';
       }).join('') + '</nav></div>';
   }
 
@@ -154,6 +156,7 @@
     const mine = A.me === d.id && A.S.signedIn;
     const main = tab === 'about' ? aboutCard(d, true)
       : tab === 'posts' ? postsCard(d, 0)
+      : tab === 'jobs' ? A.ui.companyJobs(d)
       : tab === 'people' ? peopleCard(d, 0)
       : tab === 'admin' ? adminCard(d)
       : aboutCard(d, false) + A.ui.offersSec(d, mine) + A.ui.needsSec(d, mine) + postsCard(d, 3) + peopleCard(d, 5);
@@ -178,6 +181,7 @@
     const d = data(id);
     if (!d) return;
     if (tab === 'home' || tab === 'posts') A.Posts.load('company:' + id);
+    if (tab === 'jobs') A.ui.companyJobsMount(d);
     if (tab === 'admin' && d.admin) {
       adminsCall('GET', 'api/companies/' + encodeURIComponent(id) + '/admins').then(function (list) { paintAdmins(id, list); }, function () { /* not an admin any more */ });
       adminsCall('GET', 'api/companies/' + encodeURIComponent(id) + '/followers').then(function (list) {
