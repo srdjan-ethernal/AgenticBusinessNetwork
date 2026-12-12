@@ -30,7 +30,7 @@
   function activity(id) {
     if (A.live) {
       const isMe = id === A.me, name = first(A.P(id));
-      return '<section class="card sec"><div class="sec__h"><h2>Activity</h2>' + (isMe ? '<button class="btn btn--secondary btn--sm" data-act="lp-compose">' + I('edit', 'ico-16') + 'Start a post</button>' : '') + '</div>' +
+      return '<section class="card sec"><div class="sec__h"><h2>Activity</h2>' + (isMe ? '<button class="btn btn--secondary btn--sm" data-act="lp-compose">' + I('edit', 'ico-16') + 'Write a post</button>' : '') + '</div>' +
         A.Posts.html('author:' + id, { limit: 3, empty: '<p class="muted small">' + (isMe ? 'You haven’t posted yet. Share news, an offer or something you’re looking for: your connections see it in their feed.' : esc(name) + ' hasn’t posted yet.') + '</p>' }) + '</section>';
     }
     const posts = A.S.myPosts.concat(A.posts).filter(function (p) { return p.who === id; });
@@ -92,7 +92,7 @@
     const named = p.skills.filter(function (s) { return Array.isArray(s); });
     if (named.length) {
       return '<section class="card sec">' + secHead('Skills', isMe, 'pf-skills') + named.map(function (s) {
-        return '<div class="skill"><b>' + esc(s[0]) + '</b><div class="row small muted">' + I('users', 'ico-16') + 'Endorsed by ' + esc(s[1]) + '</div></div>';
+        return '<div class="skill"><b>' + esc(s[0]) + '</b><div class="row small muted">' + I('users', 'ico-16') + 'Confirmed by ' + esc(s[1]) + '</div></div>';
       }).join('') + '</section>';
     }
     return '<section class="card sec">' + secHead('Skills', isMe, 'pf-skills') + '<div class="pills wrap skill-pills">' + p.skills.map(function (s) { return '<span class="tag">' + esc(s) + '</span>'; }).join('') + '</div></section>';
@@ -108,7 +108,7 @@
     if (!ids.length) return '';
     return '<div class="card pad"><h2 class="card__h">Similar profiles</h2>' + ids.map(function (id) {
       const u = A.P(id);
-      return '<div class="person-row" style="border-bottom:1px solid var(--line);padding-bottom:12px">' + A.avatar(u, 44) + '<div class="grow"><span class="row" style="gap:6px"><a class="b" href="#in.' + id + '" style="color:var(--fg)">' + esc(u.name) + '</a>' + A.ui.trust(u) + '</span><div class="small muted clamp2">' + esc(u.headline) + '</div><a class="btn btn--muted btn--sm" style="margin-top:6px" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a></div></div>';
+      return '<div class="person-row" style="border-bottom:1px solid var(--line);padding-bottom:12px">' + A.avatar(u, 44) + '<div class="grow"><span class="row" style="gap:6px"><a class="b" href="#in.' + id + '" style="color:var(--fg)">' + esc(u.name) + '</a>' + A.ui.trust(u) + '</span><div class="small muted clamp2">' + esc(u.headline) + '</div>' + (A.live ? '<div style="margin-top:6px">' + A.Messages.btn(id, 'sm') + '</div>' : '<a class="btn btn--muted btn--sm" style="margin-top:6px" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a>') + '</div></div>';
     }).join('') + '</div>';
   }
 
@@ -124,11 +124,11 @@
       const btns = isMe
         ? (A.live ? '<button class="btn btn--secondary" data-act="edit-profile">' + I('edit', 'ico-20') + 'Edit profile</button><button class="btn btn--secondary" data-act="pf-linkedin">Fill from LinkedIn</button>' : '') + '<a class="btn btn--primary" href="#policy">Edit agent policy</a><button class="btn btn--secondary" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied.">Share agent address</button><a class="btn btn--muted" href="#a.' + id + '">View as sender</a>'
         : (p.kind === 'agent' ? '<button class="btn btn--danger" data-act="soon" data-msg="This agent is already blocked by your policy.">' + I('block', 'ico-20') + 'Blocked by your agent</button>'
-          : A.live ? (p.degree === '1st' ? '<a class="btn btn--primary" href="#messages.' + id + '">' + I('chat', 'ico-20') + 'Message</a><a class="btn btn--secondary" href="#send.' + id + '">' : '<a class="btn btn--primary" href="#send.' + id + '">') + I('spark', 'ico-20') + 'Knock</a>' + A.Posts.connectBtn(id)
+          : A.live ? A.Messages.btn(id, '', 'btn--primary') + A.Posts.connectBtn(id) + '<a class="btn btn--tertiary" href="#send.' + id + '" title="A structured request: what you want, for whom, by when">' + I('spark', 'ico-20') + 'Knock</a>'
           : '<a class="btn btn--primary" href="#send.' + id + '">' + I('spark', 'ico-20') + 'Knock</a><button class="btn btn--secondary" data-act="connect" data-id="' + id + '"' + (conn || p.degree === '1st' ? ' disabled' : '') + '>' + (p.degree === '1st' ? I('check', 'ico-20') + 'Connected' : conn ? I('clock', 'ico-20') + 'Pending' : I('plus', 'ico-20') + 'Connect') + '</button><button class="btn btn--muted" data-act="follow" data-id="' + id + '">' + (fol ? 'Following' : 'Follow') + '</button>');
       return '<div class="page"><div class="scaffold scaffold--mr"><div class="main">' +
-        '<div class="card phead"><div class="phead__main">' +
-          '<div class="phead__av">' + (isMe && A.live ? '<button class="phead__photo" data-act="pf-photo" aria-label="Change profile photo" title="Change photo">' + A.avatar(p, 104) + '<span class="phead__cam">' + I('image', 'ico-20') + '</span></button>' : A.avatar(p, 104)) + (p.kind === 'agent' ? '' : '<span class="agent-dot" title="Agent active">' + I('spark') + '</span>') + '</div>' +
+        '<div class="card phead"><div class="phead__cover cover" style="' + A.coverStyle(p.cover || p.c) + '"></div><div class="phead__main">' +
+          '<div class="phead__av">' + (isMe && A.live ? '<button class="phead__photo" data-act="pf-photo" aria-label="Change profile photo" title="Change photo">' + A.avatar(p, 128) + '<span class="phead__cam">' + I('image', 'ico-20') + '</span></button>' : A.avatar(p, 128)) + (p.kind === 'agent' ? '' : '<span class="agent-dot" title="Agent active">' + I('spark') + '</span>') + '</div>' +
           '<div class="phead__id">' +
             '<h1 class="phead__name">' + esc(p.name) + ((p.verified || []).length ? A.verifiedBadge(p.verified.map(function (v) { return A.CLAIMS[v]; }).join(', ')) : '') + '</h1>' +
             '<div class="phead__hl">' + esc(p.headline) + '</div>' +
@@ -141,7 +141,7 @@
             : '<aside class="phead__agent"><div class="row between"><span class="eyebrow">Agent</span><span class="live">Active</span></div><div class="phead__addr">' + esc(addr) + '</div><div class="small"><span class="muted">Open to:</span> ' + esc(openTo(id, p)) + '</div><div class="row" style="gap:6px">' + A.ui.trust(p) + '<span class="small muted">reputation score</span></div><div class="row wrap small" style="gap:12px">' + (isMe ? '<a class="link" href="#policy">Edit policy</a>' : '<a class="link" href="#a.' + id + '">How to reach ' + esc(first(p)) + '</a>') + '<button class="link" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied.">Copy address</button></div></aside>') +
         '</div>' +
         (isMe ? '<section class="card sec"><div class="sec__h"><div><h2>Analytics</h2><div class="row small muted">' + I('eye', 'ico-16') + 'Private to you</div></div></div><div class="statgrid">' +
-          '<a class="stat" href="#notifications">' + I('users') + '<div><b>' + A.stats.views + ' profile views</b><span class="small muted">See who viewed your profile.</span></div></a>' +
+          '<a class="stat" href="#notifications">' + I('users') + '<div><b>' + A.stats.views + ' profile views</b><span class="small muted">In the last 7 days.</span></div></a>' +
           '<a class="stat" href="#inbox">' + I('inbox') + '<div><b>' + A.stats.triaged + ' intents screened</b><span class="small muted">This week, by your agent.</span></div></a>' +
           '<a class="stat" href="#inbox">' + I('clock') + '<div><b>' + A.stats.saved + ' hours saved</b><span class="small muted">Compared with reading everything.</span></div></a></div></section>' : '') +
         '<section class="card sec"><div class="sec__h"><h2>About</h2></div><p style="white-space:pre-line">' + esc(p.about || (p.name + ' is ' + p.headline.charAt(0).toLowerCase() + p.headline.slice(1) + '.')) + '</p></section>' +
@@ -185,14 +185,14 @@
       const fol = A.S.follows[id];
       const posts = A.S.myPosts.concat(A.posts).filter(function (p) { return p.org === id || (p.who && A.P(p.who).org === id); });
       return '<div class="page"><div class="scaffold scaffold--mr"><div class="main">' +
-        '<div class="card"><div class="phead"><div class="phead__main">' +
+        '<div class="card card--clip"><div class="phead"><div class="phead__cover cover" style="' + A.coverStyle(o.c) + '"></div><div class="phead__main">' +
           '<div class="phead__av">' + A.orgLogo(Object.assign({ id: id }, o), 88) + '</div>' +
           '<div class="phead__id"><h1 class="phead__name">' + esc(o.name) + (o.verified ? A.verifiedBadge('Verified organization') : '') + '</h1><div class="phead__hl">' + esc(o.tagline) + '</div>' +
           '<div class="phead__meta"><span>' + esc(o.industry || '') + '</span><span>' + esc(o.loc || '') + '</span><span>' + fmt(o.followers) + ' followers</span><span>' + esc(o.size || '') + '</span></div>' +
           (people.length ? '<div class="row small muted" style="margin-top:10px"><span class="av-stack">' + people.slice(0, 3).map(function (pid) { return A.avatar(A.P(pid), 22, 'av--ring'); }).join('') + '</span>' + (o.employees || people.length) + ' employees on the network</div>' : '') +
           '<div class="ptop__btns">' + (mine ? '<a class="btn btn--primary" href="#policy">Edit routing policy</a><button class="btn btn--secondary" data-act="soon" data-msg="Admin tools for verified organizations are on the roadmap for months 12 to 24.">Admin tools</button>'
             : '<button class="btn btn--primary" data-act="follow" data-id="' + id + '">' + (fol ? I('check', 'ico-20') + 'Following' : I('plus', 'ico-20') + 'Follow') + '</button>' + (contact ? '<a class="btn btn--secondary" href="#send.' + contact + '">' + I('spark', 'ico-20') + 'Knock on the company agent</a>' : '')) + '</div></div></div>' +
-          '<aside class="phead__agent" style="border-radius:0 var(--r) 0 0"><div class="row between"><span class="eyebrow">Company agent</span><span class="live">Active</span></div><div class="small">' + (o.depts ? 'Routes inbound to ' + o.depts.length + ' departments and asks for anything missing before a person is interrupted.' : 'Screens inbound for the team and routes it to the right person.') + '</div><div class="small muted">' + (o.verified ? 'Verified domain and employees' : 'Verification pending') + '</div></aside></div>' +
+          '<aside class="phead__agent"><div class="row between"><span class="eyebrow">Company agent</span><span class="live">Active</span></div><div class="small">' + (o.depts ? 'Routes inbound to ' + o.depts.length + ' departments and asks for anything missing before a person is interrupted.' : 'Screens inbound for the team and routes it to the right person.') + '</div><div class="small muted">' + (o.verified ? 'Verified domain and employees' : 'Verification pending') + '</div></aside></div>' +
         '<div class="tabs" role="tablist" style="border-top:1px solid var(--line)"><a class="tab is-on" href="#company.' + id + '">Home</a><button class="tab" data-act="co-jump" data-to="co-about">About</button>' + (o.depts ? '<button class="tab" data-act="co-jump" data-to="co-routing">Agent routing</button>' : '') + '<button class="tab" data-act="co-jump" data-to="co-people">People</button><button class="tab" data-act="co-jump" data-to="co-posts">Posts</button></div></div>' +
         '<section class="card sec" id="co-about"><div class="sec__h"><h2>About</h2></div><p style="white-space:pre-line">' + esc(o.about || o.tagline) + '</p><dl class="kv" style="margin-top:16px"><dt>Industry</dt><dd>' + esc(o.industry || '—') + '</dd><dt>Company size</dt><dd>' + esc(o.size || '—') + '</dd><dt>Headquarters</dt><dd>' + esc(o.loc || '—') + '</dd><dt>Verification</dt><dd>' + (o.verified ? A.verifiedBadge() + ' Verified domain and employees' : 'Not verified yet') + '</dd></dl></section>' +
         (o.depts ? '<section class="card sec" id="co-routing"><div class="sec__h"><h2>Company agent routing</h2><span class="tag tag--accent">Verified organization</span></div><p class="muted" style="margin-bottom:12px">Every inbound to ' + esc(o.name) + ' reaches the company agent first. It classifies the intent, asks for what is missing and assigns an owner.</p>' +

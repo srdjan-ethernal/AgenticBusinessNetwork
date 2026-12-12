@@ -3,15 +3,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Agentic.Api.Services;
 
-/// <summary>Direct messages. Connections write to each other freely; everyone else goes through the recipient's
-/// agent first, and a Knock the recipient answers opens a conversation. A company page can be written to by
-/// people who follow it or work there. Nobody can pile messages on someone who has not answered yet.</summary>
+/// <summary>How a message gets to someone: straight to them, through their agent, or not at all.</summary>
+public enum Way { Direct, Agent, No }
+
+/// <summary>Direct messages. Connections write to each other freely, and so do people whose message was let
+/// through; everyone else's goes to the recipient's agent first (<see cref="Outreach"/>). People who follow a
+/// company or work there write to it directly. Nobody can pile messages on someone who has not answered yet.</summary>
 public sealed class Messaging(AgenticDb db, EmailOptions email, IConfiguration config)
 {
     public const int MaxText = 4000, PageSize = 50, PerHour = 120, NewPerDay = 40;
     /// <summary>Messages you can send to someone who is not a connection before they answer.</summary>
     public const int BeforeAnswer = 3;
-    private static readonly string[] Handled = ["replied", "scheduled", "intro"];
+    private static readonly string[] Handled = ["replied", "scheduled", "intro", "delivered"];
 
     private static (string a, string b) Pair(string x, string y) => string.CompareOrdinal(x, y) < 0 ? (x, y) : (y, x);
 
@@ -25,32 +28,28 @@ public sealed class Messaging(AgenticDb db, EmailOptions email, IConfiguration c
     private Task<bool> Connected(string x, string y) =>
         db.Relationships.AnyAsync(r => r.MemberId == x && r.OtherId == y && r.Degree == "1st");
 
-    /// <summary>Null when <paramref name="me"/> may write to <paramref name="other"/>; otherwise the reason, for people.</summary>
-    public async Task<string?> WhyNot(Member me, Member other, Conversation? existing)
+    /// <summary>How a message from <paramref name="me"/> reaches <paramref name="other"/>; with the reason when it can't.</summary>
+    public async Task<(Way way, string? why)> WayTo(Member me, Member other, Conversation? existing)
     {
-        if (me.Id == other.Id) return "You can’t message yourself.";
-        if (other.Kind == "agent") return "This agent has no inbox for messages.";
-        if (other.SuspendedAt is not null || await db.BlockedBetween(me.Id, other.Id)) return "You can’t message " + other.Name + ".";
-        if (await Connected(me.Id, other.Id)) return null;
+        if (me.Id == other.Id) return (Way.No, "You can’t message yourself.");
+        if (other.Kind == "agent") return (Way.No, "This agent has no inbox for messages.");
+        if (other.SuspendedAt is not null || await db.BlockedBetween(me.Id, other.Id)) return (Way.No, "You can’t message " + other.Name + ".");
+        if (await Connected(me.Id, other.Id)) return (Way.Direct, null);
         if (existing is null)
         {
             var knocked = await db.Intents.AnyAsync(i => Handled.Contains(i.Status!) &&
                 ((i.SenderId == me.Id && i.RecipientId == other.Id) || (i.SenderId == other.Id && i.RecipientId == me.Id)));
             var company = other.Kind == "company" && me.Kind == "person" &&
                 (me.OrgId == other.Id || await db.CompanyFollows.AnyAsync(f => f.CompanyId == other.Id && f.MemberId == me.Id));
-            if (!knocked && !company && !await Jobs.Linked(db, me.Id, other.Id))
-                return other.Kind == "company"
-                    ? "Follow " + other.Name + " to send it a message, or knock and let its agent pass your request on."
-                    : "You can message people you’re connected with. Connect with " + other.Name + " first, or knock and let their agent decide.";
-            return null;
+            return (knocked || company || await Jobs.Linked(db, me.Id, other.Id) ? Way.Direct : Way.Agent, null);
         }
         var answered = await db.DirectMessages.AnyAsync(m => m.ConversationId == existing.Id && m.FromId == other.Id);
         if (!answered && await db.DirectMessages.CountAsync(m => m.ConversationId == existing.Id && m.FromId == me.Id) >= BeforeAnswer)
-            return "You’ve sent " + BeforeAnswer + " messages. You can write again when " + other.Name + " answers.";
-        return null;
+            return (Way.No, "You’ve sent " + BeforeAnswer + " messages. You can write again when " + other.Name + " answers.");
+        return (Way.Direct, null);
     }
 
-    public async Task<(object? view, string? error)> Send(string meId, string otherId, string? text, string? actorId)
+    public async Task<(DirectMessage? sent, string? error)> Send(string meId, string otherId, string? text, string? actorId)
     {
         var t = (text ?? "").Trim();
         if (t.Length == 0) return (null, "Write a message first.");
@@ -59,13 +58,14 @@ public sealed class Messaging(AgenticDb db, EmailOptions email, IConfiguration c
         var other = await db.Members.FindAsync(otherId);
         if (me is null || other is null) return (null, "That member isn’t on Knockero any more.");
         var existing = await Between(meId, otherId);
-        if (await WhyNot(me, other, existing) is { } why) return (null, why);
+        var (way, why) = await WayTo(me, other, existing);
+        if (way != Way.Direct) return (null, why ?? "This message goes through " + other.Name + "’s agent.");
         var now = DateTime.UtcNow;
         if (await db.DirectMessages.CountAsync(m => m.FromId == meId && m.At > now.AddHours(-1)) >= PerHour) return (null, "That’s a lot of messages in one hour. Try again later.");
         if (existing is null && await db.Conversations.CountAsync(c => c.StartedById == meId && c.CreatedAt > now.AddDays(-1)) >= NewPerDay)
             return (null, "You started " + NewPerDay + " conversations today. Try again tomorrow.");
         var m = await Append(existing, meId, otherId, t, actorId, null);
-        return (Shape(m, meId), null);
+        return (m, null);
     }
 
     /// <summary>The recipient answered a member's Knock: the answer becomes a message and the two can talk on.</summary>
@@ -73,7 +73,24 @@ public sealed class Messaging(AgenticDb db, EmailOptions email, IConfiguration c
     {
         if (it.SenderId is null || !await db.Members.AnyAsync(m => m.Id == it.SenderId && m.Kind != "agent")) return;
         if (await db.BlockedBetween(it.RecipientId, it.SenderId)) return;
-        await Append(await Between(it.RecipientId, it.SenderId), it.RecipientId, it.SenderId, text.Length > MaxText ? text[..MaxText] : text, actorId, it.Id);
+        // A plain message the owner answers is a normal conversation: first what they wrote, then the answer.
+        if (it.ViaMessage) await Deliver(it);
+        await Append(await Between(it.RecipientId, it.SenderId), it.RecipientId, it.SenderId, text.Length > MaxText ? text[..MaxText] : text, actorId, it.ViaMessage ? null : it.Id);
+    }
+
+    /// <summary>The recipient's agent (or the recipient) lets a plain message through: it arrives in Messages as it was
+    /// written, followed by what the sender answered the agent.</summary>
+    public async Task<bool> Deliver(Intent it)
+    {
+        if (it.SenderId is null || !await db.Members.AnyAsync(m => m.Id == it.SenderId && m.Kind != "agent" && m.SuspendedAt == null)) return false;
+        if (await db.BlockedBetween(it.RecipientId, it.SenderId)) return false;
+        await db.SaveChangesAsync();
+        // Once only, also when the owner archives it and answers later.
+        if (await Between(it.RecipientId, it.SenderId) is { } c && await db.DirectMessages.AnyAsync(m => m.ConversationId == c.Id && m.FromId == it.SenderId && m.At >= it.ReceivedAt && m.Text == it.Text)) return true;
+        var answers = await db.Messages.AsNoTracking().Where(m => m.IntentId == it.Id && m.Who == "sender").OrderBy(m => m.Id).Select(m => m.Text).ToListAsync();
+        foreach (var text in answers.Prepend(it.Text))
+            await Append(await Between(it.RecipientId, it.SenderId), it.SenderId, it.RecipientId, text, null, null);
+        return true;
     }
 
     private async Task<DirectMessage> Append(Conversation? c, string from, string to, string text, string? actorId, string? intentId)
@@ -94,6 +111,7 @@ public sealed class Messaging(AgenticDb db, EmailOptions email, IConfiguration c
         c.LastText = text.Length > 140 ? text[..140] + "…" : text;
         // Writing in a conversation means you have read it.
         if (c.AId == from) c.AReadId = m.Id; else c.BReadId = m.Id;
+        await WebhookEvents.Message(db, m, to);
         await db.SaveChangesAsync();
         return m;
     }
@@ -128,13 +146,13 @@ public sealed class Messaging(AgenticDb db, EmailOptions email, IConfiguration c
                 ? await q.Where(m => m.Id > a).OrderBy(m => m.Id).Take(200).ToListAsync()
                 : (await q.Where(m => before == null || m.Id < before).OrderByDescending(m => m.Id).Take(PageSize).ToListAsync()).OrderBy(m => m.Id).ToList();
         }
-        var why = await WhyNot(me, other, c);
+        var (way, why) = await WayTo(me, other, c);
         object? knock = null;
         if (c?.IntentId is { } iid && await db.Intents.AsNoTracking().FirstOrDefaultAsync(i => i.Id == iid) is { } it)
             knock = new { id = it.Id, objective = it.Objective, mine = it.SenderId == meId };
         return new
         {
-            with = Companies.Card(other), canSend = why is null, why, knock,
+            with = Companies.Card(other), canSend = way != Way.No, viaAgent = way == Way.Agent, why, knock,
             blocked = await db.Blocks.AnyAsync(b => b.MemberId == meId && b.BlockedId == otherId),
             more = after is null && page.Count == PageSize, messages = page.Select(m => Shape(m, meId)),
         };

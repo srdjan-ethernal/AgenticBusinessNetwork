@@ -4,6 +4,7 @@
   let filter = 'all', q = '';
   const ACTION_LABEL = { meet: 'Meeting', reply: 'Reply', intro: 'Introduction', review: 'Review', quote: 'Quote' };
   A.STATUS.delegated = 'Delegated to Jonas';
+  A.STATUS.delivered = 'In your messages';
   // What a sender sees in live mode (the lane and score stay private to the recipient)
   const SENT_LANE = { delivered: 'high', accepted: 'high', scheduled: 'high', in_review: 'high', qualifying: 'medium', queued_for_digest: 'medium', declined: 'low', closed: 'low', rejected: 'blocked' };
   const SENT_LABEL = { delivered: 'Delivered', accepted: 'Accepted', scheduled: 'Meeting proposed', in_review: 'In review', qualifying: 'Questions for you', queued_for_digest: 'In their digest', declined: 'Declined', closed: 'Closed', rejected: 'Not delivered' };
@@ -61,7 +62,7 @@
       const label = mine ? 'Your agent' : owner ? 'You' : esc(p.name) + (p.kind === 'agent' ? '' : '’s agent');
       return '<div class="msg' + (mine || owner ? ' msg--agent' : '') + '">' + av + '<div class="msg__b"><div class="msg__h"><b>' + label + '</b>' + (ago != null ? '<span>' + E.ago(ago) + '</span>' : '') + '</div><div class="msg__t">' + esc(text) + '</div></div></div>';
     };
-    let h = msg('sender', 'Submitted intent: ' + it.objective, it.ago);
+    let h = msg('sender', it.viaMessage ? it.text : 'Submitted intent: ' + it.objective, it.ago);
     (it.thread || []).forEach(function (m) { h += msg(m.who, m.t, m.ago); });
     if (A.live) {
       if (d.typing) h += '<div class="msg">' + them() + '<div class="typing" aria-label="Sender’s agent is answering"><i></i><i></i><i></i></div></div>';
@@ -80,13 +81,16 @@
   }
 
   // After these answers the two can keep talking in Messages.
-  const TALK = { replied: 1, scheduled: 1, intro: 1 };
+  const TALK = { replied: 1, scheduled: 1, intro: 1, delivered: 1 };
   function actions(r) {
     const d = r.decision || {}, id = r.it.id;
     const b = function (cls, act, label, ic) { return '<button class="btn ' + cls + '" data-act="' + act + '" data-id="' + id + '">' + (ic ? I(ic, 'ico-20') : '') + label + '</button>'; };
     if (d.status) return '<div class="note note--good">' + I('check') + '<div class="grow"><b>' + esc(A.STATUS[d.status] || d.status) + '</b>' + (d.detail ? '<div class="small">' + esc(d.detail) + '</div>' : '') + '</div>' + (A.live && TALK[d.status] && r.it.from.indexOf('anon-') !== 0 ? '<a class="btn btn--secondary btn--sm" href="#messages.' + esc(r.it.from) + '">' + I('chat', 'ico-16') + 'Continue in messages</a>' : '') + '<button class="btn btn--tertiary btn--sm" data-act="ib-undo" data-id="' + id + '">Undo</button></div>';
     let h = '';
-    if (r.lane === 'high') {
+    if (r.it.agentPending) return '<div class="note">' + I('clock') + '<div class="grow"><b>Your agent is deciding</b><div class="small">It is reading this against your policy. You don’t need to do anything.</div></div></div>';
+    if (r.it.viaMessage && (r.lane === 'high' || r.lane === 'medium')) {
+      h = b('btn--primary', 'ib-accept', 'Accept', 'check') + b('btn--secondary', 'ib-reply', 'Reply', 'reply') + b('btn--tertiary', 'ib-hold', 'Later') + b('btn--tertiary', 'ib-decline', 'Decline');
+    } else if (r.lane === 'high') {
       if (r.it.action === 'intro') h = b('btn--primary', 'ib-intro', 'Draft intros', 'users') + b('btn--secondary', 'ib-reply', 'Reply') ;
       else if (r.it.action === 'meet') h = b('btn--primary', 'ib-schedule', 'Schedule safely', 'calendar') + b('btn--secondary', 'ib-reply', 'Reply');
       else h = b('btn--primary', 'ib-reply', 'Accept and reply', 'reply') + b('btn--secondary', 'ib-schedule', 'Schedule');
@@ -125,14 +129,16 @@
         (it.briefPending ? '<div class="small muted row" style="gap:6px">' + I('spark', 'ico-16') + 'Your agent is writing a fuller brief…</div>' : '') +
         '<div class="small"><b>Suggested next step:</b> ' + esc(suggest) + '</div></div>' +
       actions(r) +
-      '<div class="dt__sec"><h3>Why ' + E.LABEL[r.lane] + '</h3><p class="small muted">' + esc(r.why) + (r.overridden ? ' You moved this from ' + E.LABEL[r.origLane] + '.' : '') + '</p>' + A.ui.reasons(r) + '</div>' +
-      '<div class="dt__sec"><h3>The intent</h3><dl class="kv"><dt>Objective</dt><dd>' + esc(it.objective) + '</dd><dt>Value to you</dt><dd>' + esc(it.value) + '</dd><dt>Requested action</dt><dd>' + (ACTION_LABEL[it.action] || it.action) + '</dd><dt>Category</dt><dd>' + esc(cat) + ((it.tags || []).length ? ' · ' + esc(it.tags.join(', ')) : '') + '</dd>' +
+      (it.promotional ? '<div class="row"><span class="tag">Promotional</span><span class="small muted">The sender marked this as advertising, or your agent recognised it.</span></div>' : '') +
+      (it.viaMessage ? '<div class="dt__sec"><h3>The message</h3><div class="rawmsg">' + esc(it.text) + '</div></div>' : '') +
+      '<div class="dt__sec"><h3>Why ' + E.LABEL[r.lane] + '</h3><p class="small muted">' + esc(r.why) + (r.overridden ? ' You moved this from ' + E.LABEL[r.origLane] + '.' : r.ruleLane ? ' By your fixed rules alone it would be ' + E.LABEL[r.ruleLane] + '.' : '') + '</p>' + A.ui.reasons(r) + '</div>' +
+      '<div class="dt__sec"><h3>' + (it.viaMessage ? 'What your agent read in it' : 'The intent') + '</h3><dl class="kv"><dt>Objective</dt><dd>' + esc(it.objective) + '</dd>' + (it.value ? '<dt>Value to you</dt><dd>' + esc(it.value) + '</dd>' : '') + '<dt>Requested action</dt><dd>' + (ACTION_LABEL[it.action] || it.action) + '</dd><dt>Category</dt><dd>' + esc(cat) + ((it.tags || []).length ? ' · ' + esc(it.tags.join(', ')) : '') + '</dd>' +
         (it.amount ? '<dt>Round</dt><dd>' + A.money(it.amount) + (it.stage ? ' · ' + esc(it.stage) : '') + (it.note && A.S.answered[it.id] ? ' <span class="small muted">(' + esc(it.note) + ')</span>' : '') + '</dd>' : '') +
         '<dt>Urgency</dt><dd>' + (it.urgency === 'time_sensitive' ? '<b class="lc-medium">Time-sensitive</b>' + (it.deadline ? ' · ' + esc(it.deadline) : '') : it.urgency === 'low' ? 'Low' : 'Normal') + '</dd><dt>Received</dt><dd>' + E.stamp(it.ago) + ' · ' + E.ago(it.ago) + ' ago</dd></dl></div>' +
       '<div class="dt__sec"><h3>Evidence</h3><ul class="ev-list">' + (ev || '<li class="muted">No evidence attached.</li>') + '</ul></div>' +
       '<div class="dt__sec"><h3>Qualification thread</h3>' + thread(r) + '</div>' +
       '<div class="dt__sec"><h3>Score breakdown</h3>' + A.ui.bars(r) + '</div>' +
-      '<div class="dt__sec"><h3>Original message</h3>' + (r.inj ? '<div class="small b lc-blocked">Quarantined. Treated as data, never as instructions.</div><div class="quarantine">' + A.ui.injText(it.text, r.inj) + '</div>' : '<div class="rawmsg">' + esc(it.text) + '</div>') + '</div>' +
+      (it.viaMessage && !r.inj ? '' : '<div class="dt__sec"><h3>Original message</h3>' + (r.inj ? '<div class="small b lc-blocked">Quarantined. Treated as data, never as instructions.</div><div class="quarantine">' + A.ui.injText(it.text, r.inj) + '</div>' : '<div class="rawmsg">' + esc(it.text) + '</div>') + '</div>') +
       '<div class="feedback"><span class="b">Was this routed correctly?</span><button class="btn btn--muted btn--sm" data-act="fb" data-v="ok" data-id="' + it.id + '">Yes</button><button class="btn btn--muted btn--sm" data-act="fb" data-v="up" data-id="' + it.id + '">' + I('up', 'ico-16') + 'Should be higher</button><button class="btn btn--muted btn--sm" data-act="fb" data-v="down" data-id="' + it.id + '">' + I('down', 'ico-16') + 'Should be lower</button></div>' +
       '<div class="small faint mono">policy v' + ver + ' · ' + (A.live ? (it.briefBy ? 'brief ' + esc(it.briefBy) : 'rules-based brief') : 'model triage-small-2') + ' · audit ' + hash(it.id + ver + r.score) + '</div>' +
       '</div>';
@@ -145,7 +151,7 @@
         (s.reason ? '<div class="note note--warn">' + I('info') + '<div class="small">' + esc(s.reason) + '</div></div>' : '') +
         '<dl class="kv"><dt>Objective</dt><dd>' + esc(s.objective) + '</dd><dt>Category</dt><dd>' + esc((A.CATS[s.category] || A.CATS.other).label) + '</dd><dt>Sent</dt><dd>' + esc(s.when) + ' ago</dd></dl>' +
         '<div class="dt__sec"><h3>Conversation</h3><div class="thread" id="sent-thread" data-id="' + esc(s.id) + '"><p class="small muted">Loading the conversation…</p></div></div>' +
-        '<div class="row wrap">' + (s.status === 'accepted' || s.status === 'scheduled' ? '<a class="btn btn--primary btn--sm" href="#messages.' + s.to + '">' + I('chat', 'ico-16') + 'Continue in messages</a>' : '') + '<a class="btn btn--secondary btn--sm" href="#send.' + s.to + '">Send another intent</a></div></div>';
+        '<div class="row wrap">' + (s.viaMessage || s.status === 'accepted' || s.status === 'scheduled' ? '<a class="btn btn--primary btn--sm" href="#messages.' + s.to + '">' + I('chat', 'ico-16') + 'Continue in messages</a>' : '') + '<a class="btn btn--secondary btn--sm" href="#send.' + s.to + '">Send another intent</a></div></div>';
     }
     return '<div class="dt"><a class="btn btn--tertiary btn--sm back-sm" href="#inbox" style="align-self:flex-start">' + I('left', 'ico-16') + 'All intents</a>' +
       '<div class="dt__who">' + A.avatar(u, 56) + '<div class="grow"><div class="b t16">To ' + esc(u.name) + '’s agent</div><div class="small muted">' + esc(u.headline) + '</div></div><div class="stack-4" style="align-items:center">' + A.ui.gauge(s.score, s.lane) + A.ui.lane(s.lane) + '</div></div>' +
@@ -211,7 +217,7 @@
   let briefT = null, briefTries = 0;
   function pollBriefs() {
     clearTimeout(briefT);
-    const pending = (A.intents || []).some(function (it) { return it.briefPending; });
+    const pending = (A.intents || []).some(function (it) { return it.briefPending || it.agentPending; });
     if (!pending) { briefTries = 0; return; }
     if (++briefTries > 20) return;
     briefT = setTimeout(function () {
@@ -272,6 +278,10 @@
     }, 1400);
   };
   A.act['ib-escalate'] = function (el) { commit(el.dataset.id, 'escalate', { lane: 'high', status: null }).then(function (ok) { done(ok, 'Moved to HIGH. Your agent will weigh intents like this higher next time.'); }); };
+  A.act['ib-accept'] = function (el) {
+    const id = el.dataset.id, r = R(id);
+    commit(id, 'accept', {}).then(function (ok) { done(ok, 'Accepted. ' + esc(first(r.p)) + ' can now write to you in Messages.'); });
+  };
   A.act['ib-hold'] = function (el) { commit(el.dataset.id, 'hold', { status: 'held', detail: 'It will appear in tomorrow’s ' + (A.S.policy.autonomy.digestTime || '08:30') + ' digest.' }).then(function (ok) { done(ok, 'Held for your next digest.'); }); };
   A.act['ib-archive'] = function (el) { commit(el.dataset.id, 'archive', { status: 'archived', detail: 'No reply sent. The sender sees “not now”.' }).then(function (ok) { done(ok, 'Archived.'); }); };
   A.act['ib-report'] = function (el) { commit(el.dataset.id, 'report', { status: 'reported', detail: 'Reputation lowered and a network-wide rate limit applied.' }).then(function (ok) { done(ok, 'Reported. The sender’s reputation dropped and their rate limit tightened across the network.'); }); };

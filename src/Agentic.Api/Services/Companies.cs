@@ -103,6 +103,11 @@ public sealed class Companies(AgentCore core, Accounts accounts)
         if (all.Count == 1) return "A company page needs at least one admin. Add someone else first.";
         Db.OrgAdmins.Remove(target);
         await Db.SaveChangesAsync();
+        // Keys and webhooks this person made for the page stop working with them.
+        await Db.ApiKeys.Where(k => k.MemberId == companyId && k.CreatedById == memberId).ExecuteDeleteAsync();
+        var hooks = Db.Webhooks.Where(w => w.MemberId == companyId && w.CreatedById == memberId).Select(w => w.Id);
+        await Db.WebhookDeliveries.Where(d => hooks.Contains(d.WebhookId)).ExecuteDeleteAsync();
+        await Db.Webhooks.Where(w => w.MemberId == companyId && w.CreatedById == memberId).ExecuteDeleteAsync();
         return null;
     }
 

@@ -32,14 +32,14 @@
     const people = ids.length
       ? '<div class="pymk">' + ids.map(function (id) {
           const u = A.P(id);
-          return '<div class="pymk__c"><div class="pymk__b">' + A.avatar(u, 64) + '<a class="nm" href="#in.' + id + '">' + esc(u.name) + '</a><span class="hl clamp2">' + esc(u.headline) + '</span>' +
-            '<div class="row" style="justify-content:center;gap:6px">' + A.Posts.connectBtn(id, 'sm') + (u.degree === '1st' ? A.Messages.btn(id, 'sm') : '<a class="btn btn--tertiary btn--sm" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a>') + '</div></div></div>';
+          return '<div class="pymk__c"><div class="pymk__cover cover" style="' + A.coverStyle(u.cover || u.c) + '"></div><div class="pymk__b">' + A.avatar(u, 72, 'av--ring') + '<a class="nm" href="#in.' + id + '">' + esc(u.name) + '</a><span class="hl clamp2">' + esc(u.headline) + '</span>' +
+            '<div class="row" style="justify-content:center;gap:6px">' + A.Posts.connectBtn(id, 'sm') + A.Messages.btn(id, 'sm', 'btn--tertiary') + '</div></div></div>';
         }).join('') + '</div>'
       : '<p class="pad muted" style="padding-top:0">You’re one of the first members. Import your LinkedIn connections to invite the people you work with.</p>';
     return '<div class="page"><div class="scaffold scaffold--lm">' + rail + '<div class="main">' +
       '<section class="card pad row wrap ct-promo"><span class="ct-promo__ic">' + I('users') + '</span><div class="grow stack-4"><b>Bring your LinkedIn network</b><span class="small muted">Import your connections from LinkedIn’s data export and invite them. Your agent then knows who you already work with.</span></div><a class="btn btn--primary btn--sm" href="#contacts">Import connections</a></section>' +
       '<section class="card" id="net-invites" hidden></section>' +
-      '<section class="card"><div class="pad" style="padding-bottom:12px"><h2 class="card__h">People on Knockero (' + ids.length + ')</h2><div class="small muted">Anyone here can be reached through their agent.</div></div>' + people + '</section>' +
+      '<section class="card"><div class="pad" style="padding-bottom:12px"><h2 class="card__h">People on Knockero (' + ids.length + ')</h2><div class="small muted">You can write to anyone here. Their agent decides what reaches them.</div></div>' + people + '</section>' +
       '</div></div></div>';
   }
 
@@ -55,7 +55,7 @@
         '<section class="card"><div class="pad row between"><h2 class="card__h">Suggested connections in AI infrastructure</h2><a class="link-muted small" href="#send">See all</a></div><div class="pymk">' +
           A.pymk.map(function (id) {
             const u = A.P(id), c = A.S.conn[id];
-            return '<div class="pymk__c"><div class="pymk__b">' + A.avatar(u, 64) + '<a class="nm" href="#in.' + id + '">' + esc(u.name) + '</a><span class="hl clamp2">' + esc(u.headline) + '</span><span class="small muted row" style="justify-content:center">' + I('users', 'ico-16') + (u.mutuals || 3) + ' mutual connections</span>' +
+            return '<div class="pymk__c"><div class="pymk__cover cover" style="' + A.coverStyle(u.cover || u.c) + '"></div><div class="pymk__b">' + A.avatar(u, 72, 'av--ring') + '<a class="nm" href="#in.' + id + '">' + esc(u.name) + '</a><span class="hl clamp2">' + esc(u.headline) + '</span><span class="small muted row" style="justify-content:center">' + I('users', 'ico-16') + (u.mutuals || 3) + ' mutual connections</span>' +
               '<button class="btn ' + (c ? 'btn--muted' : 'btn--secondary') + ' btn--sm" data-act="connect" data-id="' + id + '"' + (c ? ' disabled' : '') + '>' + (c ? I('clock', 'ico-16') + 'Pending' : I('plus', 'ico-16') + 'Connect') + '</button></div></div>';
           }).join('') + '</div></section>' +
         '</div></div></div>';

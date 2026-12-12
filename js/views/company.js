@@ -91,8 +91,8 @@
     else if (signedIn) {
       btns = (d.following ? '<button class="btn btn--secondary" data-act="co-follow" data-id="' + esc(id) + '" data-v="0">' + I('check', 'ico-20') + 'Following</button>'
           : '<button class="btn btn--primary" data-act="co-follow" data-id="' + esc(id) + '" data-v="1">' + I('plus', 'ico-20') + 'Follow</button>') +
-        '<a class="btn btn--secondary" href="#send.' + esc(id) + '">' + I('spark', 'ico-20') + 'Knock</a>' +
-        (!L.actingAs && (d.following || d.worksHere) ? A.Messages.btn(id) : '') +
+        A.Messages.btn(id) +
+        '<a class="btn btn--tertiary" href="#send.' + esc(id) + '" title="A structured request: what you want, for whom, by when">' + I('spark', 'ico-20') + 'Knock</a>' +
         (d.admin ? '<button class="btn btn--tertiary" data-act="co-switch" data-id="' + esc(id) + '">Manage this page</button>' : '') +
         (!L.actingAs && !d.worksHere && d.employees ? '<button class="btn btn--tertiary" data-act="co-works" data-id="' + esc(id) + '">I work here</button>' : '');
     } else {

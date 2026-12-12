@@ -13,15 +13,16 @@
     const c = E.counts(E.inbox()), n = A.intents.length;
     const colors = { high: 'var(--high)', medium: 'var(--med)', low: 'var(--low)', declined: 'var(--fg-3)', blocked: 'var(--bad)' };
     return '<aside class="rail hide-md">' +
+      '<div class="card card--clip idcard"><div class="idcard__cover cover" style="' + A.coverStyle(me.cover || me.c) + '"></div><div class="idcard__b">' +
+        '<a class="idcard__av" href="#in.' + A.me + '" aria-label="Your profile">' + A.avatar(me, 72) + '</a><a class="idcard__nm" href="#in.' + A.me + '">' + esc(me.name) + '</a><div class="small clamp2">' + esc(me.headline) + '</div>' + (me.loc ? '<div class="small muted">' + esc(me.loc) + '</div>' : '') + '</div></div>' +
       '<div class="card console">' +
-        '<div class="console__me"><a href="#in.' + A.me + '" aria-label="Your profile">' + A.avatar(me, 48) + '</a><div class="grow"><a href="#in.' + A.me + '">' + esc(me.name) + '</a><div class="small muted clamp1">' + esc(me.headline) + '</div></div></div>' +
         '<div class="addr"><span>' + esc(me.addr) + '</span><button class="iconbtn" data-act="copy" data-text="' + esc(me.addr) + '" data-msg="Agent address copied." aria-label="Copy agent address">' + I('copy', 'ico-16') + '</button></div>' +
         '<div class="stack"><div class="console__row"><span class="eyebrow">Today’s routing</span><span class="live' + (pol.focus ? ' live--off' : '') + '">' + (pol.focus ? 'Focus mode' : 'Agent active') + '</span></div>' +
           '<div class="split" role="img" aria-label="' + E.LANES.map(function (l) { return c[l] + ' ' + E.LABEL[l]; }).join(', ') + '">' + E.LANES.filter(function (l) { return c[l]; }).map(function (l) { return '<span style="width:' + (c[l] / n * 100) + '%;background:' + colors[l] + '"></span>'; }).join('') + '</div>' +
           '<div class="console__legend">' + E.LANES.map(function (l) { return '<a href="#inbox">' + A.ui.lane(l) + '<b>' + c[l] + '</b></a>'; }).join('') + '<a href="#policy"><span>Policy</span><b>v' + pol.version + '</b></a></div></div>' +
         '<div class="console__stats"><a href="#inbox"><b>' + st.triaged + '</b><span>screened this week</span></a><a href="#inbox"><b>' + st.saved + 'h</b><span>of your time saved</span></a><a href="#in.' + A.me + '"><b>' + st.views + '</b><span>profile views</span></a></div>' +
       '</div>' +
-      '<div class="card railnav sticky" style="padding-block:8px"><a href="#policy">' + I('sliders') + 'Attention policy</a><a href="#policy.vip">' + I('star') + 'VIP list</a><a href="#inbox">' + I('inbox') + 'Today’s digest</a><a href="#a.' + A.me + '">' + I('eye') + 'Your public agent page</a><a href="#developers">' + I('code') + 'API and webhooks</a></div>' +
+      '<div class="card railnav sticky" style="padding-block:8px"><a href="#policy">' + I('sliders') + 'Attention policy</a><a href="#policy.vip">' + I('star') + 'VIP list</a><a href="#inbox">' + I('inbox') + 'Today’s digest</a><a href="#a.' + A.me + '">' + I('eye') + 'Your public agent page</a><a href="#access">' + I('code') + 'API access</a></div>' +
       '</aside>';
   };
 
@@ -119,11 +120,11 @@
       '</div>' +
       body(p) + (p.poll ? poll(p) : '') + media(p) +
       '<div class="post__foot">' +
-        '<button class="post__act' + (liked ? ' is-on' : '') + '" data-act="like" data-id="' + p.id + '" aria-pressed="' + liked + '" aria-label="Like">' + I('heart') + '<span class="num">' + fmt(likes) + '</span></button>' +
-        '<button class="post__act" data-act="toggle-cm" data-id="' + p.id + '" aria-label="Comments">' + I('comment') + '<span class="num">' + fmt(nComments) + '</span></button>' +
-        '<button class="post__act" data-act="repost" data-id="' + p.id + '" aria-label="Share">' + I('repost') + '<span class="num">' + fmt(p.reposts || 0) + '</span></button>' +
+        '<button class="post__act' + (liked ? ' is-on' : '') + '" data-act="like" data-id="' + p.id + '" aria-pressed="' + liked + '" aria-label="Like">' + I('heart') + '<span>Like</span><span class="num">' + fmt(likes) + '</span></button>' +
+        '<button class="post__act" data-act="toggle-cm" data-id="' + p.id + '" aria-label="Comments">' + I('comment') + '<span>Comment</span><span class="num">' + fmt(nComments) + '</span></button>' +
+        '<button class="post__act" data-act="repost" data-id="' + p.id + '" aria-label="Share">' + I('repost') + '<span>Share</span><span class="num">' + fmt(p.reposts || 0) + '</span></button>' +
         '<button class="post__act" data-act="send-post" data-id="' + p.id + '">' + I('sendo') + '<span>Send</span></button>' +
-        '<span class="grow"></span><button class="post__act" data-act="save-post" aria-label="Save post">' + I('save') + '</button></div>' +
+        '</div>' +
       (openCm[p.id] ? '<div class="comments"><form class="cbox" data-sub="comment" data-id="' + p.id + '">' + A.avatar(A.P(A.me), 36) + '<input id="ci-' + p.id + '" name="c" placeholder="Add a comment…" aria-label="Add a comment" autocomplete="off"><button class="btn btn--primary btn--sm" type="submit">Post</button></form>' +
         cm.map(function (c) { const u = A.P(c.who); return '<div class="cmt">' + A.avatar(u, 36) + '<div class="cmt__b"><div class="row between" style="align-items:flex-start"><span class="grow"><a class="b" href="#in.' + c.who + '" style="color:var(--fg)">' + esc(u.name) + '</a><span class="small muted clamp1" style="display:block">' + esc(u.headline) + '</span></span><span class="small faint mono">' + esc(c.time) + '</span></div><div style="margin-top:4px">' + esc(c.t) + '</div></div></div>'; }).join('') + '</div>' : '') +
       '</article>';
@@ -157,11 +158,11 @@
     const me = A.P(A.me);
     const steps = [
       [!!((me.offers || []).length || (me.needs || []).length), 'Say what you offer and what you’re looking for', 'People searching for it find you, and Find shows who matches you.', '#in.' + A.me, 'Open profile'],
-      [!!me.photo, 'Add a profile photo', 'People recognise you before they knock.', '#in.' + A.me, 'Open profile'],
+      [!!me.photo, 'Add a profile photo', 'People recognise you when you write to them.', '#in.' + A.me, 'Open profile'],
       [!!(me.exp && me.exp.length) || me.kind === 'company', 'Fill in your experience', 'Add it by hand, or in one click from your LinkedIn export.', '#in.' + A.me, 'Open profile'],
       [!!(A.account && A.account.emailVerified) || !(A.account && A.account.email), 'Confirm your email', 'Senders then see you as verified, and your agent can send its daily digest.', '#settings', 'Account and email'],
       [A.pymk.some(function (id) { return A.P(id).degree === '1st'; }), 'Connect with people you work with', 'You see your connections’ posts in your feed, and they see yours.', '#network', 'Find people'],
-      [false, 'Share your agent address', 'Put ' + me.addr + ' on your website, in your email signature and on your business card. Anyone can knock.', null, 'Copy address'],
+      [false, 'Share your agent address', 'Put ' + me.addr + ' on your website, in your email signature and on your business card. Anyone can write to it.', null, 'Copy address'],
     ];
     const done = steps.filter(function (s) { return s[0]; }).length;
     const recent = E.sort(E.inbox()).filter(function (r) { return r.lane === 'high' || r.lane === 'medium'; }).slice(0, 5);
@@ -257,7 +258,7 @@
     A.modal({
       title: 'Create a post',
       body: '<div class="row">' + A.avatar(me, 48) + '<div><div class="b">' + esc(me.name) + '</div><div class="small muted">Post to anyone</div></div></div>' +
-        '<label class="sr" for="post-text">Post text</label><textarea class="textarea" id="post-text" rows="7" placeholder="What do you want to talk about?">' + esc(pre) + '</textarea>' +
+        '<label class="sr" for="post-text">Post text</label><textarea class="textarea" id="post-text" rows="7" placeholder="Share news, an offer, or something you’re looking for…">' + esc(pre) + '</textarea>' +
         '<div class="note">' + I('spark') + '<div class="small">Posts that include your agent address let readers reach you without a DM. Your agent screens every reply.</div></div>',
       foot: '<button class="btn btn--primary" data-act="publish-post">Post</button>',
     });

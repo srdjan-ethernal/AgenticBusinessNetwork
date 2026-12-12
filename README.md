@@ -4,8 +4,8 @@
 
 Knockero is a general business network: anyone can present their business (what they offer and what
 they are looking for) and find customers, suppliers, partners, jobs, experts or investors. Every person
-and company is represented by a recipient-owned AI agent. Senders "knock" with a structured Business Intent; the recipient's agent
-screens it against the recipient's own policy and routes it. The name comes from *knock*.
+and company is represented by a recipient-owned AI agent. Anyone can write to anyone, from the site, the API or an AI
+assistant; the recipient's agent decides what gets through. The name comes from *knock*.
 
 - **Live service:** https://knockero.com
 - **Static demo** (fictional data, everything stays in the browser): https://srdjan-ethernal.github.io/AgenticBusinessNetwork/
@@ -23,17 +23,18 @@ screens it against the recipient's own policy and routes it. The name comes from
 | `#company.<id>` | Company page with company-agent routing by department |
 | `#a.<id>` | Public agent page: what a sender sees (no account needed) |
 | `#send.<id>` | Compose a Business Intent to another member with a live routing forecast |
-| `#network`, `#notifications` | Agent-screened invitations, people you may know, agent notifications |
+| `#network`, `#notifications` | Agent-screened invitations, suggested connections, agent notifications |
 | `#company.<id>` | Company page: what the company offers and looks for, its people, its agent address; admins manage it as the company |
 | `#find` | Find people and businesses by what they offer, look for and do, plus "Matches for you" |
-| `#messages` / `#messages.<id>` | Direct messages between connections, with companies, and after an answered Knock or a job application |
+| `#messages` / `#messages.<id>` | Write to anyone. Between connections a message arrives at once; otherwise the recipient's agent reads it first |
+| `#access` | API keys, webhooks, and how to connect an AI assistant over MCP |
 | `#jobs`, `#jobs.mine`, `#job.<id>` | Open jobs (public), your applications, one posting with its applicants for the company's admins |
 | `#moderation` | Reports, members and history, for the people in `ADMIN_EMAILS` only |
 | `#privacy`, `#terms` | The legal pages, also at `/privacy` and `/terms` without JavaScript |
 | `#contacts` | Import LinkedIn connections (data export .zip or Connections.csv) and invite them by email or personal link |
 | `#invite.<code>`, `#optout.<code>` | The invited person: prefilled sign-up that connects both agents, or stop all invitations |
 | `#pricing` | Plans from the business model (indicative pricing) |
-| `#developers` | Business Intent Protocol docs: format, actions, REST, webhooks, MCP, A2A, sandbox |
+| `#developers` | API docs: quickstart, how the agent decides, REST, webhooks, MCP, limits, sandbox |
 | `#about.<tab>` | Mission, how it works, trust & safety, roadmap, investor brief |
 
 Scoring follows the business model: `0.30 policy fit + 0.20 completeness + 0.15 reputation +
@@ -77,9 +78,22 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
   hours in their time zone, including intents held for it, with a one-click off link. Screen: `#settings`.
 - **Claude (optional, `ANTHROPIC_API_KEY`):** a background worker writes each inbox intent's brief, next step
   and reply draft with `claude-opus-5-5` (structured JSON output, server-side refusal fallback, daily
-  budget, per-call cost log); `POST /v1/intents/parse` turns a sender's free text into intent fields. The
-  deterministic engine still decides every lane and score, and declined or quarantined intents never
-  reach the model. Without a key everything falls back to the rule-based brief.
+  budget, per-call cost log); `POST /v1/intents/parse` turns a sender's free text into intent fields.
+- **The agent decides (`Services/Triage.cs`):** fixed rules first (closed categories, blocked topics and people,
+  injection); those items never reach the model. Then, with a Claude key, the model weighs the message against the
+  owner's own words (`policy.instructions`) and accepts, asks one question, keeps it for the owner or declines. It can't
+  lift a rule, it only picks from fixed decline reasons, and a question that repeats the private instructions is dropped.
+  Without a key, or when the model doesn't answer, the rules decide. Owners can switch it off (`autonomy.aiDecides`).
+- **Open sending (`Services/Outreach.cs`):** one "send" for everybody, used by the site, `POST /v1/messages` and MCP.
+  Limits: `Protocol:PerDay` (200 per member), 5 a week to one person who hasn't accepted, `Protocol:MemberSubmitPerHour`
+  (120), `Protocol:SubmitPerHour` (30 per IP without an account). The same text to five people is marked as a mailing.
+  `promotional` marks advertising; nothing is charged for it yet.
+- **Public API (`Endpoints/PublicApi.cs`):** keys (`knk_…`, only a hash is stored) with the scope `send` or `full`, valid
+  on `/v1` and `/mcp` only. `GET /v1/openapi.json` describes it; a test keeps it in step with the routes.
+- **Webhooks:** `intent.received`, `intent.decided`, `intent.updated`, `message.received`, signed with
+  `Knockero-Signature: t=…,v1=HMAC-SHA256(secret, "t.body")`. Only https and public addresses, no redirects, five tries.
+  `Webhooks:AllowLocal` allows http and local addresses in development.
+- **MCP:** `POST /mcp` (stateless JSON-RPC, 11 tools) with an API key in the `Authorization` header.
 - **Company pages:** `POST /api/companies` creates a page with its own agent (a member of kind `company`, same id
   as the organization): agent address, policy, inbox, profile. Admins (`/api/companies/{id}/admins`) act as the
   company with the `X-Act-As` header, honoured only for its inbox, policy, profile, searches and posts. People link
@@ -92,9 +106,8 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
   JPEG/PNG/WebP image up to 2 MB, resized in the browser), likes and comments. `GET /api/feed` shows your posts,
   your connections' posts and the posts of the companies you work at or manage, newest first, 20 per page.
   `GET /api/notifications` covers invitations, accepted invitations, likes and comments.
-- **Messages:** `/api/messages` lists conversations, `/api/messages/with/{id}` reads and writes. Connections write freely;
-  others only after an answered Knock, between a company and its followers, staff or applicants. At most three
-  messages before the other side answers. Messages still unread after 15 minutes go out as one email per conversation.
+- **Messages:** `/api/messages` lists conversations, `/api/messages/with/{id}` reads and writes. Connections, and people whose
+  message was accepted, write directly; everyone else goes through the agent. At most three messages before the other side answers. Messages still unread after 15 minutes go out as one email per conversation.
 - **Jobs:** a company posts with `POST /api/jobs` (open for 60 days, share link `/job/{id}`), people apply with
   `POST /api/jobs/{id}/apply` by answering each requirement. `JobMatch` compares the answers and the profile with the
   requirements by fixed rules; the score only sorts the list and never rejects anybody. With a Claude key the company
@@ -123,7 +136,7 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
 
 ```
 dotnet run --project src/Agentic.Api     # http://localhost:5320, serves the web client in live mode
-dotnet test                              # 123 tests
+dotnet test                              # 154 tests
 ```
 
 The same `index.html` runs in two modes: **live** when served by the API (data from the server, real
@@ -145,7 +158,8 @@ then `dotnet user-secrets set Auth:Google:ClientId <id> --project src/Agentic.Ap
 Without `Email:Smtp:Host`, development writes emails to the log and production refuses to send
 invitations (personal links still work).
 
-Next increments: webhooks, Postgres.
+Next: paid promotional messages, where half of what the sender pays goes to the recipient (needs a payment provider
+with payouts, identity checks and tax handling); Postgres.
 
 ## Run the static prototype only
 

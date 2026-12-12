@@ -12,13 +12,13 @@ public static class MessagesApi
     {
         var g = app.MapGroup("/api/messages").RequireAuthorization();
 
-        g.MapGet("", async (ClaimsPrincipal user, Messaging messaging) => Results.Ok(await messaging.List(Id(user))));
-        g.MapGet("/with/{memberId}", async (string memberId, long? before, long? after, ClaimsPrincipal user, Messaging messaging) =>
-            await messaging.Thread(Id(user), memberId, before, after) is { } t ? Results.Ok(t) : Results.NotFound(new { error = "That member isn’t on Knockero." }));
-        g.MapPost("/with/{memberId}", async (string memberId, TextBody body, ClaimsPrincipal user, Messaging messaging) =>
+        g.MapGet("", async (ClaimsPrincipal user, Outreach outreach) => Results.Ok(await outreach.List(Id(user))));
+        g.MapGet("/with/{memberId}", async (string memberId, long? before, long? after, ClaimsPrincipal user, Outreach outreach) =>
+            await outreach.Thread(Id(user), memberId, before, after) is { } t ? Results.Ok(t) : Results.NotFound(new { error = "That member isn’t on Knockero." }));
+        g.MapPost("/with/{memberId}", async (string memberId, MessageBody body, ClaimsPrincipal user, Outreach outreach) =>
         {
-            var (view, error) = await messaging.Send(Id(user), memberId, body.Text, user.FindFirstValue(CompaniesApi.ActorClaim));
-            return view is null ? Results.BadRequest(new { error }) : Results.Json(view, statusCode: StatusCodes.Status201Created);
+            var (sent, error) = await outreach.Send(Id(user), memberId, body.Text, user.FindFirstValue(CompaniesApi.ActorClaim), body.Promotional);
+            return sent is null ? Results.BadRequest(new { error }) : Results.Json(sent, Domain.Json.Web, statusCode: StatusCodes.Status201Created);
         });
         g.MapPost("/with/{memberId}/read", async (string memberId, ClaimsPrincipal user, Messaging messaging) =>
         {
@@ -37,6 +37,8 @@ public static class MessagesApi
             return Results.Ok(new { ok = true });
         }).RequireRateLimiting("auth");
     }
+
+    private sealed record MessageBody(string? Text, bool Promotional = false);
 
     private static string Id(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
 }

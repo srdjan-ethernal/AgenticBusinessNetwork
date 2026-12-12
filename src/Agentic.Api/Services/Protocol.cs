@@ -14,6 +14,8 @@ public sealed class IntentSubmission
     public SubmissionIntent? Intent { get; set; }
     public List<SubmissionEvidence>? FitEvidence { get; set; }
     public string? Message { get; set; }
+    /// <summary>True for marketing. The recipient sees it labelled as such.</summary>
+    public bool Promotional { get; set; }
 }
 public sealed class SubmissionSender { public string? DisplayName { get; set; } public string? Organization { get; set; } }
 public sealed class SubmissionRecipient { public string? AgentAddress { get; set; } }
@@ -43,11 +45,16 @@ public sealed record SenderView(
 public sealed record ProtocolError(string Error, string Message);
 
 /// <summary>The sender's side of the Business Intent Protocol.</summary>
-public sealed class Protocol(AgentCore core, IAgentModel ai)
+public sealed class Protocol(AgentCore core, Triage triage, IConfiguration config)
 {
     private AgenticDb Db => core.Db;
 
-    public async Task<(int status, object body)> Submit(IntentSubmission req, string? senderMemberId)
+    /// <summary>Requests to one person in a week that weren't accepted.</summary>
+    public const int PerRecipient = 5;
+    /// <summary>The same text to this many people within a month counts as a mailing.</summary>
+    public const int Mailing = 5;
+
+    public async Task<(int status, object body)> Submit(IntentSubmission req, string? senderMemberId, bool viaMessage = false)
     {
         var cat = core.Catalog;
         var address = req.Recipient?.AgentAddress?.Trim().ToLowerInvariant();
@@ -59,7 +66,8 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
         if (string.IsNullOrEmpty(objective)) return (400, new ProtocolError("invalid_request", "intent.objective is required."));
         if (objective.Length > 200) return (400, new ProtocolError("invalid_request", "intent.objective must be 200 characters or fewer."));
         if ((i!.ValueProposition?.Length ?? 0) > 600) return (400, new ProtocolError("invalid_request", "intent.value_proposition must be 600 characters or fewer."));
-        if ((req.Message?.Length ?? 0) > 2000) return (400, new ProtocolError("invalid_request", "message must be 2000 characters or fewer."));
+        var maxMessage = viaMessage ? Messaging.MaxText : 2000;
+        if ((req.Message?.Length ?? 0) > maxMessage) return (400, new ProtocolError("invalid_request", "message must be " + maxMessage + " characters or fewer."));
         if ((req.FitEvidence?.Count ?? 0) > 12) return (400, new ProtocolError("invalid_request", "At most 12 fit_evidence items are accepted."));
 
         Member? sender = null;
@@ -68,6 +76,7 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
             sender = await Db.Members.FindAsync(senderMemberId);
             if (sender?.Id == recipient.Id) return (400, new ProtocolError("invalid_request", "You can’t send an intent to your own agent."));
             if (sender is not null && await Db.BlockedBetween(sender.Id, recipient.Id)) return (403, new ProtocolError("blocked", recipient.Name + "’s agent doesn’t take Knocks from you."));
+            if (sender is not null && await Limit(sender, recipient) is { } limit) return (429, new ProtocolError("too_many", limit));
         }
 
         var category = i.Category is not null && cat.Categories.ContainsKey(i.Category) ? i.Category : "other";
@@ -75,7 +84,8 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
             .Select(e => new EvidenceItem(MapEvidenceType(e.Type), Trim(e.Value ?? e.Url ?? e.Name, 300)))
             .Where(e => e.Value.Length > 0)
             .ToList();
-        var text = string.Join(' ', new[] { objective, i.ValueProposition, req.Message }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        // A plain message is its own text; its objective is only a line taken from it.
+        var text = viaMessage ? req.Message! : string.Join(' ', new[] { objective, i.ValueProposition, req.Message }.Where(s => !string.IsNullOrWhiteSpace(s)));
         var now = DateTime.UtcNow;
         var token = AgentCore.NewToken();
         var displayName = Trim(req.Sender?.DisplayName, 80);
@@ -102,27 +112,33 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
             ReceivedAt = now,
             UpdatedAt = now,
             SenderTokenHash = AgentCore.HashToken(token),
+            ViaMessage = viaMessage,
+            Promotional = req.Promotional || category == "sales",
         };
         it.SetEvidence(evidence);
+        var same = await Db.Intents.Where(x => x.SenderId == it.SenderId && x.SenderName == it.SenderName && x.Text == text && x.ReceivedAt > now.AddDays(-30) && x.RecipientId != recipient.Id)
+            .Select(x => x.RecipientId).Distinct().CountAsync();
+        if (same + 1 >= Mailing) it.Templated = same + 1;
         Db.Intents.Add(it);
 
         var policy = await core.PolicyFor(recipient.Id);
         var ev = await core.Reevaluate(it, policy, "agent", forceLog: true);
-        var au = policy.Autonomy;
-        if (ev.Lane == Lanes.Medium && ev.Questions.Count > 0 && au.AutoQuestion)
-        {
-            core.SetAsked(it, ev.Questions);
-            foreach (var q in ev.Questions) core.Say(it, "agent", "question", q.Q, q.Type);
-        }
-        else if ((ev.Lane == Lanes.Low && au.AutoDecline) || ev.Lane == Lanes.Declined)
-        {
-            it.Status = "declined";
-            it.StatusDetail = "Declined automatically: " + ev.Why;
-            core.Say(it, "agent", "decline", "Thanks for reaching out. " + SenderReason(ev, it.Category));
-        }
-        Briefs.Queue(it, ev, ai);
+        await triage.Run(it, policy, ev, answered: false);
+        await WebhookEvents.Received(Db, core.Catalog, it);
+        if (it.AgentState is null) await WebhookEvents.Decided(Db, core.Catalog, it);
         await Db.SaveChangesAsync();
         return (201, await View(it, token));
+    }
+
+    /// <summary>Anyone can write to anyone, but not without end: per day overall, and per recipient until they accept something.</summary>
+    private async Task<string?> Limit(Member sender, Member recipient)
+    {
+        var now = DateTime.UtcNow;
+        var perDay = config.GetValue("Protocol:PerDay", 200);
+        if (await Db.Intents.CountAsync(x => x.SenderId == sender.Id && x.ReceivedAt > now.AddDays(-1)) >= perDay) return "You reached " + perDay + " requests in 24 hours. Try again tomorrow.";
+        string[] accepted = ["replied", "scheduled", "intro", "delivered"];
+        var open = await Db.Intents.CountAsync(x => x.SenderId == sender.Id && x.RecipientId == recipient.Id && x.ReceivedAt > now.AddDays(-7) && (x.Status == null || !accepted.Contains(x.Status)));
+        return open >= PerRecipient ? "You’ve written to " + recipient.Name + "’s agent " + PerRecipient + " times this week without being accepted. Try again next week." : null;
     }
 
     public async Task<Intent?> FindForSender(string id, string? token, string? senderMemberId)
@@ -141,26 +157,30 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
         if (open.Count == 0) return (409, new ProtocolError("no_open_questions", "There are no open questions on this intent."));
         var answers = (req.Answers ?? []).Where(a => a.Type is not null && open.Any(q => q.Type == a.Type) && !string.IsNullOrWhiteSpace(a.Value)).ToList();
         if (answers.Count == 0) return (400, new ProtocolError("invalid_request", "Answer at least one open question. Use the question’s type."));
+        if (answers.Select(a => PolicyEngine.DetectInjection(a.Value)).FirstOrDefault(x => x is not null) is { } inj)
+            return (422, new ProtocolError("rejected", "The answer contains instructions aimed at the recipient’s agent (“" + inj + "”). Remove them and try again."));
 
         var evidence = it.GetEvidence();
         foreach (var a in answers)
         {
             var value = Trim(a.Value, 600);
             core.Say(it, "sender", "answer", value, a.Type);
-            evidence.Add(new EvidenceItem(a.Type!, value));
+            evidence.Add(new EvidenceItem(core.Catalog.Evidence.ContainsKey(a.Type!) ? a.Type! : "context", value));
+            if (it.ViaMessage)
+            {
+                // A plain message says more with every answer.
+                foreach (var e in TextIntent.EvidenceIn(value, core.Catalog).Where(e => evidence.All(x => x.Type != e.Type))) evidence.Add(e);
+                if (it.Category == "other") { it.Category = TextIntent.Category(it.Text + "\n" + value); it.ValueScore = Catalog.ValueByCategory.GetValueOrDefault(it.Category, 0.3); it.Promotional |= it.Category == "sales"; }
+                if (it.Tags.Count == 0) it.Tags = TextIntent.TopicsIn(value, core.Catalog.Topics);
+            }
             if (a.Type == "round" && it.Category == "fundraising" && ParseMoney(value) is double amount) it.Amount = amount;
         }
         it.SetEvidence(evidence);
         it.Answered = true;
         var policy = await core.PolicyFor(it.RecipientId);
         var ev = await core.Reevaluate(it, policy, "agent", forceLog: true);
-        if ((ev.Lane == Lanes.Low && policy.Autonomy.AutoDecline) || ev.Lane == Lanes.Declined)
-        {
-            it.Status = "declined";
-            it.StatusDetail = "Declined automatically: " + ev.Why;
-            core.Say(it, "agent", "decline", "Thanks for the answers. This still isn’t a match. " + SenderReason(ev, it.Category));
-        }
-        Briefs.Queue(it, ev, ai);
+        await triage.Run(it, policy, ev, answered: true);
+        if (it.AgentState is null) await WebhookEvents.Decided(Db, core.Catalog, it);
         await Db.SaveChangesAsync();
         return (200, await View(it, null));
     }
@@ -190,13 +210,14 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
         switch (it.Status)
         {
             case "declined": return ("declined", declineText ?? senderReason);
-            case "replied": case "intro": return ("accepted", null);
+            case "replied": case "intro": case "delivered": return ("accepted", null);
             case "scheduled": return ("scheduled", null);
             case "delegated": return ("in_review", null);
             case "held": return ("queued_for_digest", null);
             case "archived": return ("closed", null);
             case "reported": return ("rejected", "This intent was not delivered.");
         }
+        if (it.AgentState == "pending") return ("in_review", null);
         return it.EffectiveLane switch
         {
             Lanes.Blocked => ("rejected", "This intent was not delivered."),
@@ -227,7 +248,7 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
                 new { id = "submit_intent", name = "Receive a Business Intent", tags = open },
                 new { id = "answer_question", name = "Qualification thread" },
             },
-            authentication = new { schemes = new[] { "anonymous", "session" } },
+            authentication = new { schemes = new[] { "anonymous", "api_key" } },
             x_knockero = new
             {
                 owner = "person:" + m.Id,
@@ -249,16 +270,18 @@ public sealed class Protocol(AgentCore core, IAgentModel ai)
     }
 
     /// <summary>A decline reason the sender may see: no scores, thresholds, VIPs or blocklist entries.</summary>
-    public string SenderReason(Evaluation ev, string category)
+    public string SenderReason(Evaluation ev, string category) => SenderReason(core.Catalog, ev, category);
+
+    public static string SenderReason(Catalog catalog, Evaluation ev, string category)
     {
         if (ev.Lane == Lanes.Blocked) return "This intent was not delivered.";
         if (ev.Lane == Lanes.Declined)
             return ev.CategoryStatus == "closed" && !ev.Vip
-                ? core.Catalog.CategoryLabel(category) + " is closed in the recipient’s policy."
+                ? catalog.CategoryLabel(category) + " is closed in the recipient’s policy."
                 : "It touches a topic the recipient does not accept.";
         if (ev.Why.StartsWith("Outside your thesis", StringComparison.Ordinal)) return "It is outside the recipient’s current focus.";
         var hint = ev.Missing.Count > 0
-            ? " Adding " + string.Join(", ", ev.Missing.Select(m => PolicyEngine.Lc(core.Catalog.Evidence.TryGetValue(m, out var d) ? d.Label : m))) + " may help."
+            ? " Adding " + string.Join(", ", ev.Missing.Select(m => PolicyEngine.Lc(catalog.Evidence.TryGetValue(m, out var d) ? d.Label : m))) + " may help."
             : "";
         return "It doesn’t match the recipient’s current priorities closely enough." + hint;
     }

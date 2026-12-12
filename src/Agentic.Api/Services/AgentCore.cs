@@ -76,6 +76,8 @@ public sealed class AgentCore(AgenticDb db, PolicyEngine engine, Catalog catalog
         var changed = ev.Lane != it.Lane || ev.Score != it.Score;
         it.Lane = ev.Lane;
         it.Score = ev.Score;
+        // What the agent made of it holds only while the rules still allow it.
+        if (ev.Lane is Lanes.Blocked or Lanes.Declined) { it.AgentLane = null; it.AgentWhy = null; }
         it.PolicyVersion = pol.Version;
         it.UpdatedAt = DateTime.UtcNow;
         if (changed || forceLog) Log(it, ev.Lane, ev.Score, ev.Action, ev.Why, pol.Version, actor);

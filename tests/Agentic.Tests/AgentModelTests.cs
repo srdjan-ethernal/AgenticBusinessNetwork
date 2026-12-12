@@ -30,6 +30,15 @@ public sealed class FakeAgentModel : IAgentModel
             "Take the 20-minute call.", "Hi " + input.SenderName.Split(' ')[0] + ", happy to talk. Maya"));
     }
 
+    /// <summary>What to decide about a sender; nothing set means the model has no answer and the rules decide.</summary>
+    public ConcurrentDictionary<string, AgentVerdict> Verdicts { get; } = new();
+    public ConcurrentQueue<(BriefInput input, string instructions)> Decided { get; } = new();
+    public Task<AgentVerdict?> Decide(BriefInput input, string instructions, string memberId, CancellationToken ct)
+    {
+        Decided.Enqueue((input, instructions));
+        return Task.FromResult(Verdicts.GetValueOrDefault(input.SenderName));
+    }
+
     public Task<ApplicationBrief?> Application(ApplicationInput input, string companyId, CancellationToken ct) =>
         Task.FromResult<ApplicationBrief?>(new ApplicationBrief([input.JobTitle + ": " + input.Match.Count + " requirements compared."], ["What did you build last year?"]));
 
@@ -53,6 +62,9 @@ public sealed class AiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Protocol:SubmitPerHour", "1000");
         builder.UseSetting("Ai:PollMs", "50");
         builder.UseSetting("Ai:ParsePerHour", "1000");
+        builder.UseSetting("Auth:AttemptsPer10Min", "1000");
+        builder.UseSetting("Webhooks:AllowLocal", "true");
+        builder.UseSetting("Webhooks:PollMs", "50");
         builder.ConfigureTestServices(s => s.AddSingleton<IAgentModel>(Model));
     }
 

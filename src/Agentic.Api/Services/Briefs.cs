@@ -14,7 +14,7 @@ public static class Briefs
     public static void Queue(Intent it, Evaluation ev, IAgentModel ai)
     {
         if (!ai.Enabled || it.DemoJson is not null) return;
-        if (ev.Lane is Lanes.Blocked or Lanes.Declined || it.Status == "declined") return;
+        if (ev.Lane is Lanes.Blocked or Lanes.Declined || it.Status is "declined" or "delivered") return;
         it.BriefStatus = "pending";
     }
 
@@ -28,7 +28,13 @@ public sealed class BriefWorker(IServiceScopeFactory scopes, IAgentModel ai, ICo
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!ai.Enabled) return;
+        if (!ai.Enabled)
+        {
+            // Left over from when there was a model: decide those by the rules.
+            try { while (await RunOnce(stoppingToken) > 0) { } }
+            catch (Exception e) when (e is not OperationCanceledException) { log.LogError(e, "Settling waiting messages failed"); }
+            return;
+        }
         while (!stoppingToken.IsCancellationRequested)
         {
             try { await RunOnce(stoppingToken); }
@@ -43,6 +49,9 @@ public sealed class BriefWorker(IServiceScopeFactory scopes, IAgentModel ai, ICo
         using var scope = scopes.CreateScope();
         var core = scope.ServiceProvider.GetRequiredService<AgentCore>();
         var db = core.Db;
+        // First what is let through at all, then the briefs.
+        var decided = await scope.ServiceProvider.GetRequiredService<Triage>().DecidePending(ct);
+        if (!ai.Enabled) return decided;
         var batch = await db.Intents.Where(i => i.BriefStatus == "pending").OrderBy(i => i.UpdatedAt).Take(5).ToListAsync(ct);
         foreach (var it in batch)
         {
@@ -58,10 +67,10 @@ public sealed class BriefWorker(IServiceScopeFactory scopes, IAgentModel ai, ICo
             }
             await db.SaveChangesAsync(ct);
         }
-        return batch.Count;
+        return batch.Count + decided;
     }
 
-    private static async Task<BriefInput?> Input(AgentCore core, Intent it)
+    internal static async Task<BriefInput?> Input(AgentCore core, Intent it)
     {
         var owner = await core.Db.Members.FindAsync(it.RecipientId);
         if (owner is null) return null;
@@ -72,7 +81,7 @@ public sealed class BriefWorker(IServiceScopeFactory scopes, IAgentModel ai, ICo
             .Select(m => new { m.Who, m.Text }).ToListAsync();
         return new BriefInput(
             owner.Name, owner.Headline, policy.Template, policy.OpenTo,
-            ev.Lane, ev.Score, ev.Why, ev.Reasons.Select(r => r.Text).ToList(),
+            it.EffectiveLane, ev.Score, it.AgentWhy ?? ev.Why, ev.Reasons.Select(r => r.Text).ToList(),
             ev.Missing.Select(m => core.Catalog.Evidence.TryGetValue(m, out var d) ? d.Label : m).ToList(),
             it.SenderName, it.SenderOrg, sender.Verified.Count > 0, sender.Mutuals,
             it.Category, it.Objective, it.ValueProp, it.RequestedAction, it.Stage, it.Amount, it.Geo,

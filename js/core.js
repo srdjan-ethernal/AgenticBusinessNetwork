@@ -141,13 +141,13 @@
     const link = function (h, ic, l) { return '<a class="menu__a" href="#' + h + '">' + A.icon(ic) + l + '</a>'; };
     return '<header class="gnav"><div class="gnav__in">' +
       '<a class="gnav__logo" href="#feed" aria-label="' + esc(B.name) + ' home">' + A.logo(32) + '<span class="wm-text">' + esc(B.short) + '</span></a>' +
-      '<nav class="gnav__items" aria-label="Primary">' + items + '</nav>' +
       '<div class="gsearch" id="gsearch">' + A.icon('search') + '<input id="q" type="search" placeholder="Search people, companies, intents" autocomplete="off" aria-label="Search people, companies and intents" data-in="gsearch"><div class="gsearch__res" id="gsearch-res" hidden></div></div>' +
+      '<nav class="gnav__items" aria-label="Primary">' + items + '</nav>' +
       '<a class="gnav__upgrade gnav__item--hide-sm" href="#pricing">' + A.icon('spark') + 'Upgrade</a>' +
       '<div class="menu-wrap"><button class="gnav__me" data-act="menu" data-menu="me" aria-haspopup="true" aria-expanded="false" aria-label="Your account">' + A.avatar(me, 30) + '<span class="gnav__label">' + esc(me.name.split(' ')[0]) + '</span>' + A.icon('down') + '</button>' +
       '<div class="menu" id="menu-me" hidden>' +
         '<div class="menu__sec"><div class="row-top">' + A.avatar(me, 48) + '<div class="grow"><div class="b">' + esc(me.name) + '</div><div class="small muted">' + esc(me.headline) + '</div></div></div><a class="btn btn--secondary btn--sm btn--block" style="margin-top:10px" href="#in.' + A.me + '">View profile</a></div>' +
-        '<div class="menu__sec"><div class="menu__h">Your agent</div>' + link('a.' + A.me, 'eye', 'Public agent page') + link('policy', 'sliders', 'Attention policy') + link('contacts', 'users', 'Invite LinkedIn connections') + (A.live ? link('settings', 'lock', 'Account and email') : '') + (A.live && A.account && A.account.moderator ? link('moderation', 'flag', 'Moderation' + (A.account.openReports ? ' (' + A.account.openReports + ')' : '')) : '') + link('developers', 'code', 'API keys and webhooks') + '</div>' +
+        '<div class="menu__sec"><div class="menu__h">Your agent</div>' + link('a.' + A.me, 'eye', 'Public agent page') + link('policy', 'sliders', 'Attention policy') + link('contacts', 'users', 'Invite LinkedIn connections') + (A.live ? link('settings', 'lock', 'Account and email') : '') + (A.live && A.account && A.account.moderator ? link('moderation', 'flag', 'Moderation' + (A.account.openReports ? ' (' + A.account.openReports + ')' : '')) : '') + link('access', 'code', 'API access') + '</div>' +
         (A.ui.companyMenu ? A.ui.companyMenu() : '') +
         '<div class="menu__sec"><div class="menu__h">Explore</div>' + (A.live ? link('jobs', 'briefcase', 'Jobs') : link('company.tidewell', 'building', 'Tidewell Ventures')) + link('pricing', 'star', 'Plans') + link('about.trust', 'shieldo', 'Trust center') + link('about.brief', 'trend', 'Company brief') + '</div>' +
         '<div class="menu__sec"><div class="menu__h">Theme</div>' + [['', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (o) { return '<button class="menu__a' + (th === o[0] ? ' is-on' : '') + '" data-act="theme" data-v="' + o[0] + '">' + A.icon(th === o[0] ? 'check' : o[0] === 'dark' ? 'moon' : 'sun') + o[1] + '</button>'; }).join('') + '</div>' +
@@ -172,7 +172,7 @@
   A.publicNav = function (active) {
     const l = function (h, t) { return '<a class="lo-link' + (active === h.split('.')[0] && h.indexOf('.') < 0 ? ' is-active' : '') + '" href="#' + h + '">' + t + '</a>'; };
     return '<header class="lo-hd"><a class="wordmark" href="#welcome" aria-label="' + esc(B.name) + ' home">' + A.logo(32) + '<span class="wm-text">' + esc(B.name) + '</span></a>' +
-      '<nav class="lo-hd__nav" aria-label="Main">' + l('welcome', 'Product') + l('developers', 'Protocol') + l('pricing', 'Pricing') + l('about', 'About') + l('about.brief', 'Company') + '</nav>' +
+      '<nav class="lo-hd__nav" aria-label="Main">' + l('welcome', 'Product') + l('developers', 'API') + l('pricing', 'Pricing') + l('about', 'About') + l('about.brief', 'Company') + '</nav>' +
       '<div class="lo-hd__cta"><a class="btn btn--tertiary" href="#signin">Sign in</a><a class="btn btn--primary" href="#join">Join</a></div></header>';
   };
 
@@ -342,7 +342,7 @@
   };
   A.ui.pname = function (id) { return '<a href="#in.' + id + '" class="b" style="color:var(--fg)">' + esc(A.P(id).name) + '</a>'; };
   A.ui.appFooter = function () {
-    const links = [['about', 'About'], ['about.trust', 'Trust'], ['privacy', 'Privacy'], ['terms', 'Terms'], ['developers', 'Protocol'], ['pricing', 'Plans'], ['about.brief', 'Company']];
+    const links = [['about', 'About'], ['about.trust', 'Trust'], ['privacy', 'Privacy'], ['terms', 'Terms'], ['developers', 'API'], ['pricing', 'Plans'], ['about.brief', 'Company']];
     return '<footer class="appfoot"><div class="brand">' + A.logo(18) + '<b>' + esc(B.name) + '</b></div>' + links.map(function (l) { return '<a href="#' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') +
       (A.live ? '<div class="brand small muted">© ' + B.year + ' ' + esc(B.name) + '</div></footer>' : '<div class="brand"><span class="demo-flag">Prototype · fictional data · ' + B.year + '</span></div></footer>');
   };

@@ -32,6 +32,9 @@ public sealed class AgenticDb(DbContextOptions<AgenticDb> options) : DbContext(o
     public DbSet<JobPosting> Jobs => Set<JobPosting>();
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();
     public DbSet<ModerationAction> ModerationLog => Set<ModerationAction>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<Webhook> Webhooks => Set<Webhook>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -106,6 +109,17 @@ public sealed class AgenticDb(DbContextOptions<AgenticDb> options) : DbContext(o
         {
             e.HasIndex(x => x.ConversationId);
             e.HasIndex(x => new { x.FromId, x.At });
+        });
+        b.Entity<ApiKey>(e =>
+        {
+            e.HasIndex(x => x.Hash).IsUnique();
+            e.HasIndex(x => x.MemberId);
+        });
+        b.Entity<Webhook>(e => e.HasIndex(x => x.MemberId));
+        b.Entity<WebhookDelivery>(e =>
+        {
+            e.HasIndex(x => x.WebhookId);
+            e.HasIndex(x => new { x.Status, x.NextAt });
         });
         b.Entity<JobPosting>(e => e.HasIndex(x => x.CompanyId));
         b.Entity<JobApplication>(e =>

@@ -39,14 +39,15 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task Connections_talk_and_strangers_have_to_knock()
+    public async Task Connections_talk_and_strangers_go_through_the_agent()
     {
         var (ana, anaId, _) = await Person("ana@dm.example", "Ana Dm");
         var (bob, bobId, _) = await Person("bob@dm.example", "Bob Dm");
         var (eve, _, _) = await Person("eve@dm.example", "Eve Dm");
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await Write(eve, bobId, "Hi, buy my leads")).StatusCode);
-        Assert.False((bool)(await Thread(eve, bobId))["canSend"]!);
+        Assert.Equal(HttpStatusCode.Created, (await Write(eve, bobId, "Hi, buy my leads")).StatusCode);
+        Assert.Equal(0, await Unread(bob));                      // it is with Bob's agent, not in his messages
+        Assert.NotNull((await Thread(eve, bobId))["agent"]);
 
         await Connect(ana, anaId, bob, bobId);
         Assert.Equal(HttpStatusCode.Created, (await Write(ana, bobId, "Lunch on Friday?")).StatusCode);
@@ -67,7 +68,7 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
         Assert.True((bool)list![0]!["unread"]!);
 
         // Nobody else can see it, and blank or huge messages are refused.
-        Assert.Empty((await eve.GetFromJsonAsync<JsonArray>("/api/messages"))!);
+        Assert.DoesNotContain((await eve.GetFromJsonAsync<JsonArray>("/api/messages"))!, c => c!["agent"] is null);
         Assert.Equal(HttpStatusCode.BadRequest, (await Write(ana, bobId, "   ")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Write(ana, bobId, new string('x', 4001))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/messages")).StatusCode);
@@ -85,7 +86,7 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
             return (string)(await res.Content.ReadFromJsonAsync<JsonObject>())!["intent_id"]!;
         }
         var intent = await Knock(sender, "Quote for 400 sets of bed linen");
-        Assert.Equal(HttpStatusCode.BadRequest, (await Write(sender, ownerId, "Did you see my request?")).StatusCode);
+
 
         (await owner.PostAsJsonAsync($"/api/intents/{intent}/action", new { action = "reply", text = "Happy to quote. Which sizes?" })).EnsureSuccessStatusCode();
         Assert.Equal(1, await Unread(sender));
@@ -99,7 +100,8 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
         var (pushy, _, _) = await Person("pushy@knockdm.example", "Pushy Seller");
         intent = await Knock(pushy, "Buy now");
         (await owner.PostAsJsonAsync($"/api/intents/{intent}/action", new { action = "decline", text = "No thanks" })).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.BadRequest, (await Write(pushy, ownerId, "Come on")).StatusCode);
+        Assert.Empty((await Thread(pushy, ownerId))["messages"]!.AsArray());
+        Assert.True((bool)(await Thread(pushy, ownerId))["viaAgent"]!);
     }
 
     [Fact]
@@ -110,7 +112,7 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
         var made = await boss.PostAsJsonAsync("/api/companies", new { name = "Codm Hotel", tagline = "Rooms by the river", worksHere = true });
         var co = (string)(await made.Content.ReadFromJsonAsync<JsonObject>())!["id"]!;
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await Write(guest, co, "Do you have parking?")).StatusCode);
+        Assert.True((bool)(await Thread(guest, co))["viaAgent"]!);
         (await guest.PostAsync($"/api/companies/{co}/follow", null)).EnsureSuccessStatusCode();
         for (var i = 0; i < Messaging.BeforeAnswer; i++) Assert.Equal(HttpStatusCode.Created, (await Write(guest, co, "Question " + i)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Write(guest, co, "Hello??")).StatusCode);

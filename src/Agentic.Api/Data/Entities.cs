@@ -118,6 +118,17 @@ public sealed class Intent
     public int Score { get; set; }
     public int PolicyVersion { get; set; }
 
+    // What the agent decided beyond the rules: the language model's reading of the owner's instructions, or
+    // "keep it for the owner" when the rules can't tell what a message is about.
+    public string? AgentLane { get; set; }
+    public string? AgentWhy { get; set; }
+    /// <summary>"pending" while the language model is reading it.</summary>
+    public string? AgentState { get; set; }
+    /// <summary>Written as a plain message (Messages or POST /v1/messages), not as a structured Knock.</summary>
+    public bool ViaMessage { get; set; }
+    /// <summary>Marketing: declared by the sender, or selling by its content. Shown to the recipient; the basis for paid reach later.</summary>
+    public bool Promotional { get; set; }
+
     // Recipient decision state
     public string? Status { get; set; }
     public string? LaneOverride { get; set; }
@@ -128,7 +139,7 @@ public sealed class Intent
     public List<EvidenceItem> GetEvidence() => JsonSerializer.Deserialize<List<EvidenceItem>>(EvidenceJson, Domain.Json.Web) ?? [];
     public void SetEvidence(IEnumerable<EvidenceItem> items) => EvidenceJson = JsonSerializer.Serialize(items.ToList(), Domain.Json.Web);
     public List<Question> GetAsked() => string.IsNullOrEmpty(AskedJson) ? [] : JsonSerializer.Deserialize<List<Question>>(AskedJson, Domain.Json.Web) ?? [];
-    public string EffectiveLane => LaneOverride ?? Lane;
+    public string EffectiveLane => LaneOverride ?? AgentLane ?? Lane;
 }
 
 public sealed class IntentMessage
@@ -442,4 +453,53 @@ public sealed class JobApplication
     /// <summary>Null (no summary) · pending · ready · failed</summary>
     public string? BriefStatus { get; set; }
     public string? BriefJson { get; set; }
+}
+
+/// <summary>A key for the public API. Only the hash is kept; the key itself is shown once, when it is made.</summary>
+public sealed class ApiKey
+{
+    public long Id { get; set; }
+    /// <summary>The person or company page the key acts as.</summary>
+    public string MemberId { get; set; } = "";
+    /// <summary>The person who made it (an admin, for a company page).</summary>
+    public string? CreatedById { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>The first characters, to tell keys apart in a list.</summary>
+    public string Prefix { get; set; } = "";
+    public string Hash { get; set; } = "";
+    /// <summary>"send": search, send and follow what was sent. "full": also the inbox, messages, posts and webhooks.</summary>
+    public string Scope { get; set; } = "send";
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+}
+
+/// <summary>An HTTPS address that gets a signed POST when something happens.</summary>
+public sealed class Webhook
+{
+    public long Id { get; set; }
+    public string MemberId { get; set; } = "";
+    public string? CreatedById { get; set; }
+    public string Url { get; set; } = "";
+    /// <summary>Signs every delivery, so the receiver can tell it is from us.</summary>
+    public string Secret { get; set; } = "";
+    public List<string> Events { get; set; } = [];
+    public DateTime CreatedAt { get; set; }
+    /// <summary>Deliveries that failed in a row; after too many the webhook is turned off.</summary>
+    public int Failures { get; set; }
+    public DateTime? DisabledAt { get; set; }
+    public int? LastStatus { get; set; }
+    public DateTime? LastAt { get; set; }
+}
+
+public sealed class WebhookDelivery
+{
+    public long Id { get; set; }
+    public long WebhookId { get; set; }
+    public string Event { get; set; } = "";
+    public string Body { get; set; } = "";
+    /// <summary>pending · sent · failed</summary>
+    public string Status { get; set; } = "pending";
+    public int Attempts { get; set; }
+    public DateTime NextAt { get; set; }
+    public DateTime CreatedAt { get; set; }
 }

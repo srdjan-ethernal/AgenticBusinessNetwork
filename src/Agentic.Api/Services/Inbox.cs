@@ -60,6 +60,7 @@ public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging
                 ["status"] = view.Status,
                 ["reason"] = view.DeclineReason,
                 ["openQuestions"] = view.OpenQuestions.Count,
+                ["viaMessage"] = it.ViaMessage ? true : null,
                 ["when"] = Ago(it.ReceivedAt),
             });
         }
@@ -152,6 +153,11 @@ public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging
             ["valueScore"] = it.ValueScore,
             ["templated"] = it.Templated,
             ["generic"] = it.Generic,
+            ["viaMessage"] = it.ViaMessage ? true : null,
+            ["promotional"] = it.Promotional ? true : null,
+            ["agentLane"] = it.AgentLane,
+            ["agentWhy"] = it.AgentWhy,
+            ["agentPending"] = it.AgentState == "pending" ? true : null,
             ["action"] = it.RequestedAction,
             ["objective"] = it.Objective,
             ["value"] = it.ValueProp,
@@ -255,6 +261,7 @@ public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging
         }
         if (p.Check.Min < 0 || p.Check.Max < p.Check.Min) return "The check range is invalid.";
         if (!core.Catalog.Templates.ContainsKey(p.Template)) return "Unknown template: " + p.Template;
+        if (p.Instructions.Length > 1500) return "Keep the instructions for your agent under 1,500 characters.";
         if (p.OpenTo.Count > 40 || p.Blocked.Count > 100 || p.Vip.Count > 200) return "Too many entries in the policy.";
         return null;
     }
@@ -300,12 +307,19 @@ public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging
         var ev = await core.Evaluate(it, policy);
         text = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         if (text?.Length > 4000) return (false, "The message is too long.");
+
         switch (action)
         {
             case "escalate": it.LaneOverride = Lanes.High; it.Status = null; it.StatusDetail = null; break;
             case "review": it.LaneOverride = Lanes.Medium; it.Status = null; it.StatusDetail = null; break;
             case "hold": it.Status = "held"; it.StatusDetail = detail ?? "It will appear in your next digest."; break;
             case "archive": it.Status = "archived"; it.StatusDetail = detail ?? "No reply sent."; break;
+            case "accept":
+                // Lets a plain message through to Messages without an answer yet.
+
+                if (!it.ViaMessage || !await messaging.Deliver(it)) return (false, "Only a message from a member can be moved to Messages. Reply to this one instead.");
+                it.Status = "delivered"; it.StatusDetail = "Passed on to your messages.";
+                break;
             case "reply":
                 it.Status = "replied"; it.StatusDetail = detail ?? "Delivered to " + it.SenderName + "’s agent.";
                 if (text is not null) core.Say(it, "owner", "reply", text);
@@ -334,7 +348,10 @@ public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging
             default: return (false, "Unknown action: " + action);
         }
         it.UpdatedAt = DateTime.UtcNow;
-        core.Log(it, it.LaneOverride ?? ev.Lane, ev.Score, action, it.StatusDetail ?? ev.Why, policy.Version, meId);
+        // The owner decided; the agent has nothing left to think about.
+        if (action != "undo") it.AgentState = null;
+        core.Log(it, it.EffectiveLane, ev.Score, action, it.StatusDetail ?? ev.Why, policy.Version, meId);
+        await WebhookEvents.Updated(Db, it);
         await Db.SaveChangesAsync();
         // An answer to a member carries on as a normal conversation.
         if (action is "reply" or "schedule" or "intro" && (text ?? (action == "schedule" ? it.StatusDetail : null)) is { } answer) await messaging.ContinueKnock(it, answer, actorId);

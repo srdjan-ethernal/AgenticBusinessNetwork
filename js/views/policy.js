@@ -2,7 +2,7 @@
 (function (A) {
   const esc = A.esc, I = A.icon, E = A.Engine;
   const EV_OPTS = { fundraising: ['traction', 'round', 'deck', 'team'], partnership: ['audience', 'mutual_value', 'timeline'], intro: ['context'], press: ['outlet', 'deadline', 'topic'], advisory: ['topic', 'time', 'fee', 'confidentiality'], sales: ['icp', 'integration', 'roi', 'reference'], recruiting: ['comp', 'remote', 'teamstage'], support: ['context'], other: ['context'] };
-  const SECS = [['templates', 'layers', 'Template'], ['topics', 'target', 'Industries'], ['stages', 'globe', 'Geography'], ['categories', 'filter', 'Categories'], ['thresholds', 'sliders', 'Thresholds'], ['evidence', 'check', 'Required evidence'], ['vip', 'star', 'VIPs and blocklist'], ['availability', 'clock', 'Availability'], ['autonomy', 'spark', 'Agent autonomy'], ['privacy', 'lock', 'Privacy and data']];
+  const SECS = [['instructions', 'chat', 'In your own words'], ['templates', 'layers', 'Template'], ['topics', 'target', 'Industries'], ['stages', 'globe', 'Geography'], ['categories', 'filter', 'Categories'], ['thresholds', 'sliders', 'Thresholds'], ['evidence', 'check', 'Required evidence'], ['vip', 'star', 'VIPs and blocklist'], ['availability', 'clock', 'Availability'], ['autonomy', 'spark', 'Agent autonomy'], ['privacy', 'lock', 'Privacy and data']];
   const VIP_SUGGEST = ['daniel-kovac', 'hannah-schulz', 'sofia-marin', 'tomas-herrera', 'omar-haddad'];
   const P = function () { return A.S.policy; };
 
@@ -14,6 +14,18 @@
   function set(path, v) { const ks = path.split('.'), last = ks.pop(); ks.reduce(function (o, k) { return o[k]; }, P())[last] = v; }
 
   const CARDS = {
+    instructions: function () {
+      const p = P(), a = p.autonomy;
+      const note = !A.live ? 'In this demo the rules below decide. On the live network your agent also reads this text.'
+        : A.Live.ai ? '' : 'This server has no language model connected yet, so for now only the rules below decide. Your text is saved and used as soon as there is one.';
+      return '<section class="card sec" id="pc-instructions"><div class="sec__h"><h2>Tell your agent in your own words</h2></div>' +
+        '<p class="small muted" style="margin-bottom:12px">Anyone can write to you. Say what you want to hear about and what you don’t, in any language. Only you and your agent see this; senders never do.</p>' +
+        '<label class="sr" for="pol-inst">Instructions for your agent</label><textarea class="textarea" id="pol-inst" rows="5" maxlength="1500" data-ch="pol-inst" data-in="pol-inst" placeholder="For example: Pass on anyone who wants to buy or asks about delivery. I’m looking for a packaging supplier until March. No agencies, no crypto. If someone offers software, ask what it costs first.">' + esc(p.instructions || '') + '</textarea>' +
+        '<div class="row between small muted" style="margin-top:4px"><span></span><span class="num" id="pol-inst-n">' + (p.instructions || '').length + ' / 1,500</span></div>' +
+        (note ? '<div class="note" style="margin-top:8px">' + I('info') + '<div class="small">' + note + '</div></div>' : '') +
+        '<div style="margin-top:8px">' + row('Let my agent decide with AI', 'It weighs every message against your words. Closed categories, blocked topics and the blocklist always win. When this is off, only the rules decide.', sw('sw-ai', 'autonomy.aiDecides', a.aiDecides !== false)) +
+        row('Put accepted messages straight into Messages', 'When this is off, accepted messages wait in the Agent Inbox until you open them.', sw('sw-aa', 'autonomy.autoAccept', a.autoAccept !== false)) + '</div></section>';
+    },
     templates: function () {
       const cur = P().template;
       return '<section class="card sec" id="pc-templates"><div class="sec__h"><h2>Policy template</h2><span class="small muted">Current: ' + esc(A.templates[cur].name) + '</span></div><p class="small muted" style="margin-bottom:12px">A template sets categories, required evidence and thresholds. Your topics, VIPs and blocklist stay as they are.</p><div class="tpl-grid">' +
@@ -130,7 +142,7 @@
         '<aside class="rail hide-md"><nav class="card setnav sticky" style="padding-block:8px" aria-label="Policy sections">' + SECS.map(function (s) { return '<a href="#policy.' + s[0] + '">' + I(s[1]) + s[2] + '</a>'; }).join('') + '</nav></aside>' +
         '<div class="main">' +
           '<div class="card pad-24 stack-12"><div class="row between wrap"><h1 class="t24">Attention policy</h1><span class="tag tag--accent num" id="pol-ver">v' + p.version + '</span></div>' +
-            '<p class="muted t16">Your agent enforces these rules on every inbound intent. Hard rules run outside the model; the model only recommends and drafts.</p>' +
+            '<p class="muted t16">Everything anyone sends you goes through your agent first. The rules here always win; inside them, your agent follows what you told it.</p>' +
             '<div class="row wrap"><span class="live" id="pol-saved">All changes saved</span><a class="btn btn--secondary btn--sm" href="#a.' + A.me + '">' + I('eye', 'ico-16') + 'See your public agent page</a><button class="btn btn--tertiary btn--sm" data-act="pol-reset">Reset to defaults</button></div></div>' +
           SECS.map(function (s) { return CARDS[s[0]](); }).join('') +
         '</div>' +
@@ -172,6 +184,8 @@
     changed();
     if (el.dataset.k === 'focus') A.toast(el.checked ? 'Focus mode on. Only VIPs interrupt you until you turn it off.' : 'Focus mode off.', 'info');
   };
+  A.inp['pol-inst'] = function (el) { const n = document.getElementById('pol-inst-n'); if (n) n.textContent = A.fmt(el.value.length) + ' / 1,500'; };
+  A.chg['pol-inst'] = function (el) { P().instructions = el.value.trim(); changed(); };
   A.act['topic-add'] = function (el) { P().openTo.push(el.dataset.v); changed('topics'); };
   A.act['topic-rm'] = function (el) { P().openTo = P().openTo.filter(function (t) { return t !== el.dataset.v; }); changed('topics'); };
   A.act['stage-t'] = function (el) { const s = P().stages, v = el.dataset.v, i = s.indexOf(v); if (i >= 0) s.splice(i, 1); else s.push(v); changed('stages'); };

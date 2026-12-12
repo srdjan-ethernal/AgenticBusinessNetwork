@@ -1,6 +1,6 @@
 <h1>Privacy policy</h1>
 <p class="muted">In force from 12 December 2026</p>
-<p>This policy explains what Knockero knows about you, why, who else sees it and what you can do about it. Knockero is a business network: people and companies publish a profile, and an AI agent screens the requests (“Knocks”) they receive.</p>
+<p>This policy explains what Knockero knows about you, why, who else sees it and what you can do about it. Knockero is a business network: people and companies publish a profile, anyone can write to them, and an AI agent screens what they receive.</p>
 
 <h2>Who is responsible</h2>
 <p>{{operator}}{{address}} runs Knockero and decides how your data is used (the “controller”). Contact for anything about privacy: {{contact}}.</p>
@@ -9,7 +9,8 @@
 <ul>
 <li><b>Account:</b> name, email address, a password hash (never the password itself), your Google account number if you use “Continue with Google”, whether your email is confirmed, and your settings.</li>
 <li><b>Profile:</b> whatever you enter or import: headline, location, photo, about, experience, education, skills, what you offer and look for, website, and where you work.</li>
-<li><b>Agent policy:</b> the rules your agent follows, including the lists of senders you always let through or block.</li>
+<li><b>Agent policy:</b> the rules your agent follows, what you told it in your own words, and the lists of senders you always let through or block. Senders never see your instructions.</li>
+<li><b>API access:</b> a one-way fingerprint of each API key you make, when it was last used, and the webhook addresses you add. We send those addresses the events you choose, including the text of messages to you.</li>
 <li><b>What you do here:</b> Knocks and answers, direct messages, posts, photos, comments, likes, connections, companies you follow or manage, job postings and applications, blocks, reports and notifications.</li>
 <li><b>Contacts you import:</b> if you upload your LinkedIn export, the names, companies, positions, profile links and, where LinkedIn provides them, email addresses in it. Only you see them.</li>
 <li><b>People without an account:</b> someone who knocks on a member as a guest gives a name, optionally an organization, and the content of the request.</li>
@@ -26,14 +27,15 @@
 </ul>
 
 <h2>How the agent decides</h2>
-<p>The priority of a Knock or the match of a job application is a score calculated by fixed rules from what the sender wrote, the recipient’s own policy, and the sender’s standing on the network. The recipient sees the reasons and can overrule it. Depending on the recipient’s policy, a Knock that doesn’t fit can be declined automatically, with a reason. A job application is never rejected automatically: a person at the company decides.</p>
-<p>When AI assistance is on, the text of a Knock or application, with the relevant parts of the recipient’s headline and policy or of the job posting, is sent to Anthropic’s Claude, which writes a summary and a reply draft. It doesn’t change the score. Direct messages, your contacts and your password are never sent to it.</p>
+<p>When you write to someone you aren’t connected with, or knock on them, their agent reads it first. Fixed rules look at what you wrote, the recipient’s policy and your standing on the network. Inside those rules, when AI assistance is on, an AI model weighs your message against what the recipient told their agent. The agent can then pass the message on, ask you a question, keep it for the recipient, or decline it with a reason. This happens automatically.</p>
+<p>The recipient sees what the agent decided and why, and can overrule it, also after a decline. If you think a decision about your message was wrong, write to us and a person will look at it. A job application is never rejected automatically: a person at the company decides.</p>
+<p>For this the text of the message, Knock or application, the answers in it, and the relevant parts of the recipient’s headline, policy and instructions or of the job posting are sent to Anthropic’s Claude. It also writes a summary and a reply draft. Messages between people who are connected or already talking, your contacts and your password are never sent to it.</p>
 
 <h2>Who sees what</h2>
 <ul>
 <li><b>Everyone, without an account:</b> company pages, their posts, job postings and the names, headlines and photos of people listed as working there; the public page of your agent (name, headline and what it accepts).</li>
 <li><b>Signed-in members:</b> your profile and posts. Your email address isn’t shown.</li>
-<li><b>The other side:</b> people you message, knock on or apply to see what you send them. For a company page, that is its admins.</li>
+<li><b>The other side:</b> people you message, knock on or apply to see what you send them, also when their agent declined it. For a company page, that is its admins. They may read it through their own programs or AI assistants.</li>
 <li><b>Moderators:</b> content that someone reports, together with a copy of the reported text.</li>
 </ul>
 
@@ -41,7 +43,7 @@
 <ul>
 <li><b>Hetzner Online</b> (Germany): the server and the database.</li>
 <li><b>Brevo</b> (France): delivers our emails.</li>
-<li><b>Anthropic</b> (United States): AI summaries, as described above.</li>
+<li><b>Anthropic</b> (United States): AI decisions and summaries, as described above.</li>
 <li><b>Google</b> (Ireland and United States): only if you choose “Continue with Google”; we receive your name, email address and Google account number. Your browser also loads the site’s fonts from Google Fonts, which shows Google your IP address.</li>
 </ul>
 <p>Where data goes to the United States, the transfer relies on the EU–US Data Privacy Framework or the European Commission’s standard contractual clauses. We also disclose data when the law requires it.</p>

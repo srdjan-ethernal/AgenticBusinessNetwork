@@ -7,7 +7,7 @@
   // Reasons worth showing: what they offer or need, or why they match you (not "the word is in their name").
   const WEAK = { Name: 1, Headline: 1, Industry: 1 };
   function card(c) {
-    const p = { name: c.name, photo: c.photo, c: c.colors || c.c };
+    const p = { name: c.name, photo: c.photo, c: c.colors || c.c, kind: c.kind === 'company' ? 'company' : undefined };
     const href = (c.kind === 'company' ? '#company.' : '#in.') + esc(c.id);
     const list = function (label, items) { return items && items.length ? '<div class="small"><span class="muted">' + label + '</span> ' + esc(items.slice(0, 3).join(' · ')) + '</div>' : ''; };
     return '<div class="card find-card">' +
@@ -18,7 +18,7 @@
       '</div></div>' +
       (c.why && !WEAK[c.why] ? '<div class="find-why">' + I('target', 'ico-16') + esc(c.why) + '</div>' : '') +
       list('Offers:', c.offers) + list('Looking for:', c.needs) +
-      '<div class="row wrap" style="gap:8px;margin-top:auto"><a class="btn btn--primary btn--sm" href="#send.' + esc(c.id) + '">' + I('spark', 'ico-16') + 'Knock</a><a class="btn btn--tertiary btn--sm" href="' + href + '">' + (c.kind === 'company' ? 'View page' : 'View profile') + '</a></div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:auto">' + (A.live ? A.Messages.btn(c.id, 'sm', 'btn--primary') : '<a class="btn btn--primary btn--sm" href="#send.' + esc(c.id) + '">' + I('spark', 'ico-16') + 'Knock</a>') + '<a class="btn btn--tertiary btn--sm" href="' + href + '">' + (c.kind === 'company' ? 'View page' : 'View profile') + '</a></div>' +
       '</div>';
   }
   function grid(list) { return '<div class="find-grid">' + list.map(card).join('') + '</div>'; }

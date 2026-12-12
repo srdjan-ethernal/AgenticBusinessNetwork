@@ -29,7 +29,15 @@ builder.Services.AddDbContext<AgenticDb>(o => o.UseSqlite(conn));
 builder.Services.AddSingleton(sp => new Catalog(Path.Combine(sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "Seed", "domain.json")));
 builder.Services.AddSingleton<PolicyEngine>();
 builder.Services.AddScoped<AgentCore>();
+builder.Services.AddScoped<Triage>();
 builder.Services.AddScoped<Protocol>();
+builder.Services.AddScoped<Outreach>();
+builder.Services.AddScoped<ApiKeys>();
+builder.Services.AddScoped<Webhooks>();
+builder.Services.AddScoped<OpenApi>();
+builder.Services.AddScoped<PublicActions>();
+builder.Services.AddSingleton<WebhookWorker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WebhookWorker>());
 builder.Services.AddScoped<Inbox>();
 builder.Services.AddScoped<Accounts>();
 builder.Services.AddScoped<Contacts>();
@@ -48,8 +56,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<MessageMailWorker>
 builder.Services.AddSingleton<DigestWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DigestWorker>());
 
-// Claude writes briefs and reads free-text intents when ANTHROPIC_API_KEY is set; without it the deterministic
-// brief and the browser's heuristic parser are used. Routing never depends on the model.
+// With ANTHROPIC_API_KEY, Claude writes briefs, reads free-text intents and weighs messages against the owner's
+// instructions (Triage). Without it the fixed rules decide alone; they also hold whatever the model says.
 if (builder.Configuration["ANTHROPIC_API_KEY"] is { Length: > 0 }) builder.Services.AddSingleton<IAgentModel, ClaudeAgentModel>();
 else builder.Services.AddSingleton<IAgentModel, NoAgentModel>();
 builder.Services.AddSingleton<BriefWorker>();
@@ -116,9 +124,12 @@ if (GoogleAuthApi.Configured(builder.Configuration))
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddCors();
 
 // Unverified senders are rate-limited per IP, members per account.
 var submitPerHour = builder.Configuration.GetValue("Protocol:SubmitPerHour", 30);
+var memberPerHour = Math.Max(submitPerHour, builder.Configuration.GetValue("Protocol:MemberSubmitPerHour", 120));
+var apiPerMinute = builder.Configuration.GetValue("Protocol:ApiPerMinute", 120);
 var authPer10Min = builder.Configuration.GetValue("Auth:AttemptsPer10Min", 20);
 var parsePerHour = builder.Configuration.GetValue("Ai:ParsePerHour", 20);
 builder.Services.AddRateLimiter(o =>
@@ -126,7 +137,11 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("submit", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.Identity?.IsAuthenticated == true ? "member:" + ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) : "ip:" + ctx.Connection.RemoteIpAddress,
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = submitPerHour, Window = TimeSpan.FromHours(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = ctx.User.Identity?.IsAuthenticated == true ? memberPerHour : submitPerHour, Window = TimeSpan.FromHours(1) }));
+    // Programs calling the API: per key, or per IP without one. Sending has its own, lower limit.
+    o.AddPolicy("api", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.Identity?.IsAuthenticated == true ? "member:" + ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) : "ip:" + ctx.Connection.RemoteIpAddress,
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = apiPerMinute, Window = TimeSpan.FromMinutes(1) }));
     // Free-text parsing costs a model call: per member, or per IP for senders without an account.
     o.AddPolicy("parse", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.Identity?.IsAuthenticated == true ? "member:" + ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) : "ip:" + ctx.Connection.RemoteIpAddress,
@@ -157,8 +172,12 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
-app.UseRateLimiter();
+// The public API answers pages on any site, without cookies: a contact form on your own page can knock.
+app.UseWhen(c => c.Request.Path.StartsWithSegments("/v1"), b => b.UseCors(p => p.AllowAnyOrigin().WithHeaders("Authorization", "Content-Type").WithMethods("GET", "POST", "DELETE")));
 app.UseAuthentication();
+app.Use((ctx, next) => ApiKeys.Authenticate(ctx, () => next(ctx)));
+// After authentication, so that members are counted one by one and not all together.
+app.UseRateLimiter();
 app.UseAuthorization();
 // Company admins act as their company with the X-Act-As header (inbox, policy, profile, searches).
 app.Use((ctx, next) => CompaniesApi.ActAs(ctx, () => next(ctx)));
@@ -182,6 +201,9 @@ app.MapGet("/", () => File.Exists(indexHtml) ? Results.File(indexHtml, "text/htm
 
 app.MapAppApi();
 app.MapProtocolApi();
+app.MapPublicApi();
+app.MapMcp();
+app.MapApiAccess();
 app.MapContactsApi();
 app.MapGoogleAuthApi();
 app.MapAccountApi();

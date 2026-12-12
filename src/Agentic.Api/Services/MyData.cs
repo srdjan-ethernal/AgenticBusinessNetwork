@@ -61,6 +61,8 @@ public sealed class MyData(AgenticDb db)
             jobApplications = (await (from a in db.JobApplications.AsNoTracking() join j in db.Jobs.AsNoTracking() on a.JobId equals j.Id where a.MemberId == id select new { a, j }).ToListAsync())
                 .Select(x => new { job = x.j.Title, company = Name(x.j.CompanyId), x.a.Letter, x.a.Score, match = JsonNode.Parse(x.a.MatchJson), x.a.Status, x.a.Note, x.a.At }),
             importedContacts = (await db.Contacts.AsNoTracking().Where(c => c.OwnerId == id).ToListAsync()).Select(c => new { c.FirstName, c.LastName, c.Email, c.Company, c.Position, c.LinkedInUrl, c.ConnectedOn, c.Status, c.ImportedAt, c.InvitedAt }),
+            apiKeys = (await db.ApiKeys.AsNoTracking().Where(k => k.MemberId == id).ToListAsync()).Select(k => new { k.Name, k.Scope, k.Prefix, k.CreatedAt, k.LastUsedAt }),
+            webhooks = (await db.Webhooks.AsNoTracking().Where(w => w.MemberId == id).ToListAsync()).Select(w => new { w.Url, w.Events, w.CreatedAt }),
             notifications = (await db.Notifications.AsNoTracking().Where(n => n.MemberId == id).ToListAsync()).Select(n => new { n.Kind, from = Name(n.ActorId), n.PostId, n.CreatedAt }),
             emailsSentToMe = (await db.Outbox.AsNoTracking().Where(o => o.To == m.Email && m.Email != null).ToListAsync()).Select(o => new { o.Kind, o.Subject, o.CreatedAt, o.Status }),
         };
@@ -156,6 +158,11 @@ public sealed class MyData(AgenticDb db)
         await db.Outbox.Where(o => o.OwnerId == id || (email != null && o.To == email)).ExecuteDeleteAsync();
         await db.EmailTokens.Where(t => t.MemberId == id).ExecuteDeleteAsync();
         await db.AiUsage.Where(u => u.MemberId == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.MemberId, (string?)null));
+        // API keys (also ones they made for a company page: an admin who left must not keep a way in) and webhooks.
+        await db.ApiKeys.Where(k => k.MemberId == id || k.CreatedById == id).ExecuteDeleteAsync();
+        var hooks = db.Webhooks.Where(w => w.MemberId == id || w.CreatedById == id).Select(w => w.Id);
+        await db.WebhookDeliveries.Where(d => hooks.Contains(d.WebhookId)).ExecuteDeleteAsync();
+        await db.Webhooks.Where(w => w.MemberId == id || w.CreatedById == id).ExecuteDeleteAsync();
         await db.Photos.Where(p => p.MemberId == id).ExecuteDeleteAsync();
         await db.Policies.Where(p => p.OwnerId == id).ExecuteDeleteAsync();
         await db.Members.Where(m => m.Id == id).ExecuteDeleteAsync();

@@ -86,10 +86,14 @@ With `ANTHROPIC_API_KEY` set (create one in the Claude Console, [platform.claude
 - every intent that reaches an inbox gets a **model-written brief** (3 to 5 points, a next step and a reply
   draft) a few seconds after it arrives, and again after the sender answers questions;
 - senders can paste free text on a public agent page and have the form **filled in for them**
-  (`POST /v1/intents/parse`, 20 per hour per IP or member).
+  (`POST /v1/intents/parse`, 20 per hour per IP or member);
 
-The policy engine alone decides lane and score; the model only explains. Declined and blocked
-(prompt-injection) intents never reach the model. Every call is logged with its cost in the `AiUsage`
+- each agent **decides about messages from strangers** by what its owner told it in their own words
+  (Policy → "In your own words"): pass on, ask, keep for the owner, or decline. Without a key the fixed
+  rules decide alone.
+
+Fixed rules always come first, and the model can't lift them. Items they decline or block
+(prompt injection) never reach the model. Every call is logged with its cost in the `AiUsage`
 table, and `AI_DAILY_BUDGET_USD` stops calls for the rest of the day once reached. Intent content is
 sent to Anthropic's API, so mention it in your privacy notice.
 

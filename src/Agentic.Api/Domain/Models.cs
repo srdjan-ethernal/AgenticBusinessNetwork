@@ -37,6 +37,8 @@ public sealed class PolicyDocument
     public List<string> Blocked { get; set; } = [];
     public Hours Hours { get; set; } = new();
     public bool Focus { get; set; }
+    /// <summary>What the owner told their agent in plain words. Private: senders never see it.</summary>
+    public string Instructions { get; set; } = "";
     public Autonomy Autonomy { get; set; } = new();
     public PrivacySettings Privacy { get; set; } = new();
     public Weights Weights { get; set; } = new();
@@ -73,6 +75,10 @@ public sealed class Autonomy
     public bool Escalate { get; set; } = true;
     public bool ApproveScheduling { get; set; } = true;
     public bool NeverCommit { get; set; } = true;
+    /// <summary>The language model weighs messages against <see cref="PolicyDocument.Instructions"/>; the fixed rules stay in force.</summary>
+    public bool AiDecides { get; set; } = true;
+    /// <summary>A message the agent accepts opens a conversation right away.</summary>
+    public bool AutoAccept { get; set; } = true;
 }
 
 public sealed class PrivacySettings

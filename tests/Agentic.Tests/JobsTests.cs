@@ -119,7 +119,7 @@ public sealed class JobsTests(ModeratedFactory root) : IClassFixture<ModeratedFa
         Assert.Equal(HttpStatusCode.NotFound, (await ana.PutAsJsonAsync($"/api/jobs/applications/{anaApp}", new { status = "hired" })).StatusCode);
         (await As(boss, co, HttpMethod.Put, $"/api/jobs/applications/{anaApp}", new { status = "shortlisted" })).EnsureSuccessStatusCode();
         Assert.Equal("in-review", (string)(await ana.GetFromJsonAsync<JsonArray>("/api/jobs/applications/mine"))![0]!["status"]!);
-        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostAsJsonAsync("/api/messages/with/" + co, new { text = "Any news?" })).StatusCode);
+        Assert.True((bool)(await ana.GetFromJsonAsync<JsonObject>("/api/messages/with/" + co))!["viaAgent"]!);
         (await As(boss, co, HttpMethod.Put, $"/api/jobs/applications/{anaApp}", new { status = "interview", note = "Can you come on Tuesday?" })).EnsureSuccessStatusCode();
         Assert.Contains("Can you come on Tuesday?", (await MailTo("ana@jobs.example", "wants to talk to you")).Text);
         Assert.Equal(HttpStatusCode.Created, (await ana.PostAsJsonAsync("/api/messages/with/" + co, new { text = "Tuesday is fine." })).StatusCode);

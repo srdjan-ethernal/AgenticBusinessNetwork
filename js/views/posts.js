@@ -71,9 +71,10 @@
       '</div>' + body(p) +
       (p.image ? '<div class="post__media"><img class="post__img" src="' + esc(p.image) + '" alt="" loading="lazy" decoding="async"></div>' : '') +
       '<div class="post__foot">' +
-        '<button class="post__act' + (p.liked ? ' is-on' : '') + '" data-act="' + act('lp-like') + '" data-id="' + p.id + '" aria-pressed="' + p.liked + '" aria-label="Like">' + I('heart') + '<span class="num">' + fmt(p.likes) + '</span></button>' +
-        '<button class="post__act" data-act="' + act('lp-cm') + '" data-id="' + p.id + '" aria-expanded="' + !!openCm[p.id] + '" aria-label="Comments">' + I('comment') + '<span class="num">' + fmt(p.comments) + '</span></button>' +
-        (signedIn ? '<span class="grow"></span><button class="post__act" data-act="copy" data-text="' + esc(location.origin + location.pathname + '#post.' + p.id) + '" data-msg="Link copied. Members of Knockero can open it.">' + I('link') + '<span>Copy link</span></button>' : '') +
+        '<button class="post__act' + (p.liked ? ' is-on' : '') + '" data-act="' + act('lp-like') + '" data-id="' + p.id + '" aria-pressed="' + p.liked + '" aria-label="Like">' + I('heart') + '<span>Like</span><span class="num">' + fmt(p.likes) + '</span></button>' +
+        '<button class="post__act" data-act="' + act('lp-cm') + '" data-id="' + p.id + '" aria-expanded="' + !!openCm[p.id] + '" aria-label="Comments">' + I('comment') + '<span>Comment</span><span class="num">' + fmt(p.comments) + '</span></button>' +
+        (signedIn && !p.mine ? '<a class="post__act" href="#messages.' + esc(a.id) + '">' + I('chat') + '<span>Message</span></a>' : '') +
+        (signedIn ? '<button class="post__act" data-act="copy" data-text="' + esc(location.origin + location.pathname + '#post.' + p.id) + '" data-msg="Link copied. Members of Knockero can open it.">' + I('link') + '<span>Share</span></button>' : '') +
       '</div>' + (openCm[p.id] && signedIn ? commentsHtml(p) : '') + '</article>';
   }
   A.act['lp-signin'] = function () {
@@ -207,8 +208,8 @@
   // ---------- composer ----------
   P.composer = function () {
     const me = A.P(A.me);
-    return '<div class="card composer"><div class="composer__top">' + av(Object.assign({ id: A.me }, me), 40) + '<button class="composer__input" data-act="lp-compose">Start a post' + (me.kind === 'company' ? ' as ' + esc(me.name) : '') + '</button></div>' +
-      '<div class="composer__acts"><button class="composer__act" data-act="lp-compose" data-photo="1">' + I('image') + 'Photo</button><button class="composer__act" data-act="lp-compose">' + I('article') + 'Write</button><a class="btn btn--primary btn--sm" href="#send">' + I('spark', 'ico-16') + 'New intent</a></div></div>';
+    return '<div class="card composer"><div class="composer__top">' + av(Object.assign({ id: A.me }, me), 40) + '<button class="composer__input" data-act="lp-compose">' + (me.kind === 'company' ? 'Write a post as ' + esc(me.name) : 'Share news, an offer or a need') + '</button></div>' +
+      '<div class="composer__acts"><button class="composer__act" data-act="lp-compose" data-photo="1">' + I('image') + 'Photo</button><button class="composer__act" data-act="lp-compose">' + I('article') + 'Write</button><a class="btn btn--primary btn--sm" href="#send">' + I('spark', 'ico-16') + 'Knock on someone</a></div></div>';
   };
   A.act['lp-compose'] = function (el) {
     const me = A.P(A.me);
@@ -216,7 +217,7 @@
     A.modal({
       title: 'Create a post',
       body: '<div class="row">' + av(Object.assign({ id: A.me }, me), 48) + '<div><div class="b">' + esc(me.name) + '</div><div class="small muted">Your connections and anyone who opens your profile</div></div></div>' +
-        '<label class="sr" for="lp-text">Post text</label><textarea class="textarea" id="lp-text" rows="7" maxlength="3000" data-in="lp-count" placeholder="What do you want to talk about? Share news, an offer, something you’re looking for…"></textarea>' +
+        '<label class="sr" for="lp-text">Post text</label><textarea class="textarea" id="lp-text" rows="7" maxlength="3000" data-in="lp-count" placeholder="Share news, an offer, or something you’re looking for…"></textarea>' +
         '<div class="row between small muted"><span id="lp-count">0 / 3,000</span><label class="btn btn--tertiary btn--sm" for="lp-file">' + I('image', 'ico-16') + 'Add a photo</label></div>' +
         '<input type="file" id="lp-file" accept="image/jpeg,image/png,image/webp" data-ch="lp-file" hidden>' +
         '<div id="lp-preview"></div><p class="small err" id="lp-err" role="alert" hidden></p>',

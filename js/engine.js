@@ -191,6 +191,9 @@
     return A.intents.map(function (it) {
       const r = E.evaluate(E.prepared(it), pol);
       const d = A.S.decisions[it.id];
+      // Live: the agent weighed it against the owner's own words; the fixed rules still show in the breakdown.
+      if (it.agentLane && it.agentLane !== r.lane) { r.ruleLane = r.lane; r.lane = it.agentLane; r.action = { high: 'Read it and answer', medium: 'Read it and decide', low: 'Declined politely' }[r.lane] || r.action; }
+      if (it.agentWhy) r.why = it.agentWhy;
       if (d && d.lane && d.lane !== r.lane) { r.origLane = r.lane; r.lane = d.lane; r.overridden = true; }
       r.decision = d || null;
       return r;

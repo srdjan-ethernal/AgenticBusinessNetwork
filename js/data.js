@@ -136,7 +136,8 @@
     blocked: ['guaranteed returns', 'crypto yield', 'SEO services'],
     hours: { days: 'Mon–Fri', start: '09:00', end: '18:00', tz: 'CET' },
     focus: false,
-    autonomy: { autoDecline: true, autoQuestion: true, digest: true, digestTime: '08:30', escalate: true, approveScheduling: true, neverCommit: true },
+    instructions: '',
+    autonomy: { aiDecides: true, autoAccept: true, autoDecline: true, autoQuestion: true, digest: true, digestTime: '08:30', escalate: true, approveScheduling: true, neverCommit: true },
     privacy: { retention: '30', training: false, disclose: { thesis: true, check: true, response: true, calendar: false, portfolio: false } },
     weights: { pf: 30, c: 20, r: 15, rel: 15, v: 10, u: 10 },
   };

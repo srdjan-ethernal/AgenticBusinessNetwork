@@ -82,6 +82,51 @@ namespace Agentic.Api.Migrations
                     b.ToTable("AiUsage");
                 });
 
+            modelBuilder.Entity("Agentic.Api.Data.ApiKey", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MemberId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Hash")
+                        .IsUnique();
+
+                    b.HasIndex("MemberId");
+
+                    b.ToTable("ApiKeys");
+                });
+
             modelBuilder.Entity("Agentic.Api.Data.CompanyFollow", b =>
                 {
                     b.Property<string>("CompanyId")
@@ -396,6 +441,15 @@ namespace Agentic.Api.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AgentLane")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AgentState")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AgentWhy")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("Amount")
                         .HasColumnType("REAL");
 
@@ -452,6 +506,9 @@ namespace Agentic.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PolicyVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Promotional")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("ReceivedAt")
@@ -514,6 +571,9 @@ namespace Agentic.Api.Migrations
 
                     b.Property<double?>("ValueScore")
                         .HasColumnType("REAL");
+
+                    b.Property<bool>("ViaMessage")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -1172,6 +1232,92 @@ namespace Agentic.Api.Migrations
                     b.HasIndex("ReporterId", "At");
 
                     b.ToTable("Reports");
+                });
+
+            modelBuilder.Entity("Agentic.Api.Data.Webhook", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedById")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("Events")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LastStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MemberId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Secret")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId");
+
+                    b.ToTable("Webhooks");
+                });
+
+            modelBuilder.Entity("Agentic.Api.Data.WebhookDelivery", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("NextAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("WebhookId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WebhookId");
+
+                    b.HasIndex("Status", "NextAt");
+
+                    b.ToTable("WebhookDeliveries");
                 });
 #pragma warning restore 612, 618
         }

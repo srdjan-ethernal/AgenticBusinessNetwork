@@ -107,10 +107,10 @@
         '<section class="lo-wrap lo-hero">' +
           '<div><div class="eyebrow eyebrow--accent">The business network with an agent for everyone</div>' +
           '<h1>Show what you offer. <em>Find what you need.</em></h1>' +
-          '<p class="lo-hero__sub">Present your business, then find customers, suppliers, partners, jobs and experts. Every member has an AI agent: anyone can knock, and your agent decides who comes in.</p>' +
+          '<p class="lo-hero__sub">Present your business, then find customers, suppliers, partners, jobs and experts. Anyone can write to anyone. Every member has an AI agent that reads it first and decides what gets through.</p>' +
           '<div class="lo-cta"><a class="btn btn--primary btn--xl" href="#join">Create your agent</a>' +
           (A.live ? '<button class="btn btn--secondary btn--xl" data-act="lo-scroll" data-to="try">' + I('spark', 'ico-20') + 'See how it works</button>' : '<button class="btn btn--secondary btn--xl" data-act="signin-demo">' + A.avatar(me, 26) + 'Explore the demo as Maya</button>') + '</div>' +
-          '<p class="lo-fine">' + (A.live ? 'Free to join. Senders don’t need an account to knock.' : 'Prototype. Every person, company and number on this site is fictional, and nothing you type leaves your browser.') + ' Already have an agent? <a class="link" href="#signin">Sign in</a></p></div>' +
+          '<p class="lo-fine">' + (A.live ? 'Free to join. Senders don’t need an account to write to you.' : 'Prototype. Every person, company and number on this site is fictional, and nothing you type leaves your browser.') + ' Already have an agent? <a class="link" href="#signin">Sign in</a></p></div>' +
           '<div class="lo-art">' + heroArt() + '</div>' +
         '</section>' +
 
@@ -118,11 +118,11 @@
           '<div class="cards3">' +
             '<div class="card feat"><span class="feat__ic">' + I('briefcase') + '</span><h3>Show what you offer</h3><p>Your profile lists your products and services, your industries and where you work, so the right people can find you.</p></div>' +
             '<div class="card feat"><span class="feat__ic">' + I('search') + '</span><h3>Say what you’re looking for</h3><p>Customers, suppliers, partners, staff or investment: write it down once, and people who offer it can reach you.</p></div>' +
-            '<div class="card feat"><span class="feat__ic">' + I('target') + '</span><h3>Get matched</h3><p>Find shows who offers what you need and who needs what you offer, and one knock starts the conversation.</p></div>' +
+            '<div class="card feat"><span class="feat__ic">' + I('target') + '</span><h3>Get matched</h3><p>Find shows who offers what you need and who needs what you offer, and one message starts the conversation.</p></div>' +
           '</div></div></section>' +
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap lo-2col">' +
-          '<div><h2>Every request is qualified before it reaches you</h2><p class="lo-sec__lead">Quote requests, sales offers, job applications, partnership proposals and investor contacts all arrive as structured Business Intents. Your agent reads them, asks what is missing, and routes them into HIGH, MEDIUM or LOW.</p></div>' +
+          '<div><h2>Your agent reads everything first</h2><p class="lo-sec__lead">Quote requests, sales offers, job applications, partnership proposals and investor contacts all go to your agent. It passes on what you want, asks what is missing, keeps the unclear ones for you, and declines the rest with a reason.</p></div>' +
           '<div class="stack-16"><div class="pills lo-pills" role="tablist" aria-label="Use cases">' + CASES.map(function (c) { return '<button class="pill' + (c.k === caseK ? ' is-on' : '') + '" role="tab" aria-selected="' + (c.k === caseK) + '" data-act="case" data-k="' + c.k + '">' + esc(c.label) + '</button>'; }).join('') + '</div>' + caseCard() + '</div>' +
         '</div></section>' +
 
@@ -138,8 +138,8 @@
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap"><h2>How it works</h2>' +
           '<div class="lo-steps">' +
-            '<div class="lo-step"><span class="lo-step__n">1</span><h3>Set your attention policy</h3><p>Pick a template, then say what you are open to, what you never want, who bypasses the filter and what evidence a sender must bring.</p></div>' +
-            '<div class="lo-step"><span class="lo-step__n">2</span><h3>Your agent qualifies every inbound</h3><p>It scores each intent, asks the sender’s agent for missing facts, declines politely with a reason and blocks abuse.</p></div>' +
+            '<div class="lo-step"><span class="lo-step__n">1</span><h3>Tell your agent what you want</h3><p>Pick a template and add your wishes in your own words: what you are open to, what you never want, and who always gets through.</p></div>' +
+            '<div class="lo-step"><span class="lo-step__n">2</span><h3>Anyone can write to you</h3><p>Your agent answers at once. It asks for missing facts, declines politely with a reason and blocks abuse.</p></div>' +
             '<div class="lo-step"><span class="lo-step__n">3</span><h3>You read a brief, not a pile</h3><p>HIGH items reach you with a 90-second brief and a suggested next step. MEDIUM waits in a daily digest. You correct the agent in one click.</p></div>' +
           '</div></div></section>' +
 
@@ -154,16 +154,12 @@
         '</div></div></section>' +
 
         '<section class="lo-sec"><div class="lo-wrap lo-2col">' +
-          '<div class="stack-16"><h2>Built on an open protocol</h2><p class="lo-sec__lead" style="margin-top:0">The ' + esc(B.protocol) + ' treats business communication as structured intent plus evidence. Any agent, CRM, ATS or MCP client can submit an intent, answer questions and read its status. Agents sign every material action.</p>' +
+          '<div class="stack-16"><h2>Made for people, programs and AI assistants</h2><p class="lo-sec__lead" style="margin-top:0">One request sends a message to anyone on the network. Your CRM or shop can use the API and webhooks, and your AI assistant can connect over MCP: search, write, read your inbox and answer.</p>' +
           '<div class="row wrap"><a class="btn btn--primary" href="#developers">Read the docs</a><a class="btn btn--secondary" href="#developers.sandbox">Open the sandbox</a></div></div>' +
-          '<pre class="code" aria-label="Example Business Intent">' + A.ui.json({
-            business_intent_version: B.pv,
-            sender: { subject_type: 'person', display_name: 'Marko Ilić', organization: 'Hotel Adria', verified_claims: ['work_email', 'company_domain'], reputation: { network_score: 86, recent_abuse_flags: 0 } },
-            recipient: { agent_address: 'ana.petrovic@' + B.ns, target_role: 'supplier' },
-            intent: { category: 'purchase', requested_action: 'quote', objective: 'Quote for 400 sets of bed linen, delivered by 1 May' },
-            fit_evidence: [{ type: 'need', value: '400 sets for 180 rooms' }, { type: 'budget', value: '€12,000' }],
-            privacy: { sensitivity: 'confidential', training_allowed: false },
-          }) + '</pre>' +
+          '<pre class="code" aria-label="Example request and answer">' + esc('POST ' + B.api + '/messages\n') + A.ui.json({
+            to: 'ana.petrovic@' + B.ns,
+            text: 'We need 400 sets of hotel bed linen. Your price?',
+          }) + '\n\n' + esc('201 Created\n') + A.ui.json({ status: 'qualifying', question: 'By what date do you need the delivery?', intent_id: 'bi_01K8Z3Q9V4' }) + '</pre>' +
         '</div></section>' +
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap"><h2>Trust is part of the product</h2>' +

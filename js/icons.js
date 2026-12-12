@@ -103,6 +103,8 @@ window.ABN = window.ABN || {};
     return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
   };
   A.avatar = function (p, size, extra) {
+    // People are round, companies are square.
+    if (p && p.kind === 'company') extra = (extra ? extra + ' ' : '') + 'av--co';
     const s = size || 48;
     if (p && p.photo) return '<span class="av av--photo' + (extra ? ' ' + extra : '') + '" style="width:' + s + 'px;height:' + s + 'px" aria-hidden="true"><img src="' + A.esc(p.photo) + '" alt="" loading="lazy" decoding="async"></span>';
     const c = (p && p.c) || ['#56687a', '#9db3c8'];
