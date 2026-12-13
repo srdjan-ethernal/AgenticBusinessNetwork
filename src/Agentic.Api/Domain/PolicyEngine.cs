@@ -155,7 +155,7 @@ public sealed partial class PolicyEngine(Catalog catalog)
         {
             Lanes.High => "Escalate to you with a brief",
             Lanes.Medium => nq > 0 && au.AutoQuestion ? "Ask " + nq + " qualification question" + (nq > 1 ? "s" : "") : au.Digest ? "Batch into your " + (string.IsNullOrEmpty(au.DigestTime) ? "08:30" : au.DigestTime) + " digest" : "Hold for review",
-            Lanes.Low => au.AutoDecline ? "Decline politely with a reason" : "Archive quietly",
+            Lanes.Low => au.AutoDecline ? "Decline politely with a reason" : "Keep for you to decide",
             Lanes.Declined => "Declined with a reason",
             _ => "Blocked and reported",
         };

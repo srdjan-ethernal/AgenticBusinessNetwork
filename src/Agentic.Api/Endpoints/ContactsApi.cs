@@ -4,7 +4,7 @@ using Agentic.Api.Services;
 
 namespace Agentic.Api.Endpoints;
 
-/// <summary>Import LinkedIn connections and invite them; the invited person's side of the link.</summary>
+/// <summary>Import LinkedIn connections and make personal invitation links; the invited person's side of the link.</summary>
 public static class ContactsApi
 {
     public const int MaxUploadBytes = 25 * 1024 * 1024;
@@ -13,12 +13,11 @@ public static class ContactsApi
     {
         var publicUrl = app.Configuration["App:PublicUrl"];
         string BaseUrl(HttpRequest r) => publicUrl is { Length: > 0 } ? publicUrl : r.Scheme + "://" + r.Host;
-        var dev = app.Environment.IsDevelopment();
 
         var me = app.MapGroup("/api/contacts").RequireAuthorization();
 
-        me.MapGet("", async (ClaimsPrincipal user, Contacts contacts, IEmailSender sender) =>
-            Results.Ok(await contacts.List(Id(user), sender.Delivers)));
+        me.MapGet("", async (ClaimsPrincipal user, Contacts contacts) =>
+            Results.Ok(await contacts.List(Id(user))));
 
         // The body is the uploaded file itself (LinkedIn's .zip archive or Connections.csv), sent as
         // application/octet-stream: that is never a "simple" cross-site request, so no CSRF form can post it.
@@ -39,20 +38,14 @@ public static class ContactsApi
             return result is null ? Results.BadRequest(new { error }) : Results.Ok(result);
         });
 
-        me.MapPost("/invite", async (InviteRequest body, HttpRequest req, ClaimsPrincipal user, Contacts contacts, IEmailSender sender) =>
-        {
-            // Without SMTP a production server would only pretend to send.
-            if (!sender.Delivers && !dev)
-                return Results.Json(new { error = "Email isn’t set up on this server yet, so invitations can’t be sent. Copy personal invite links instead." }, statusCode: StatusCodes.Status409Conflict);
-            var (result, error) = await contacts.Invite(Id(user), body, BaseUrl(req));
-            return result is null ? Results.BadRequest(new { error }) : Results.Ok(result);
-        }).RequireRateLimiting("invite");
-
         me.MapGet("/search", async (string? q, ClaimsPrincipal user, Contacts contacts) =>
             Results.Ok(await contacts.Search(Id(user), q)));
 
         me.MapPost("/{id:int}/link", async (int id, HttpRequest req, ClaimsPrincipal user, Contacts contacts) =>
             await contacts.Link(Id(user), id, BaseUrl(req)) is { } link ? Results.Ok(link) : Results.NotFound());
+
+        me.MapPost("/{id:int}/shared", async (int id, ClaimsPrincipal user, Contacts contacts) =>
+            await contacts.Shared(Id(user), id) ? Results.Ok(new { ok = true }) : Results.NotFound());
 
         me.MapDelete("", async (ClaimsPrincipal user, Contacts contacts) =>
             Results.Ok(new { deleted = await contacts.DeleteAll(Id(user)) }));

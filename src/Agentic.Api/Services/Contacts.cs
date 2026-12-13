@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Agentic.Api.Data;
@@ -8,18 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Agentic.Api.Services;
 
 public sealed record ImportResult(int Rows, int Added, int Updated, int WithEmail, int OnNetwork);
-public sealed record InviteRequest(List<int>? Ids, bool All, string? Note);
-public sealed record InviteResult(int Queued, int NoEmail, int AlreadyInvited, int OnNetwork, int OptedOut, int OverDailyLimit, int DailyLimit);
 
-/// <summary>Imports a member's LinkedIn connections and invites them to the network.</summary>
-public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration config)
+/// <summary>Imports a member's LinkedIn connections and makes personal invitation links. Knockero never writes to these
+/// people itself: the member sends the link from their own email or LinkedIn, to people they know.</summary>
+public sealed class Contacts(AgentCore core)
 {
     private AgenticDb Db => core.Db;
     public const int MaxRows = 30_000;
-    public const int MaxNote = 600;
-    private int PerDay => config.GetValue("Invites:PerDay", 200);
-    /// <summary>A contact gets at most one invitation and one reminder, at least a week apart.</summary>
-    private static readonly TimeSpan ReminderAfter = TimeSpan.FromDays(7);
 
     // ---------- import ----------
 
@@ -126,17 +120,12 @@ public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration 
 
     // ---------- list ----------
 
-    public async Task<object> List(string ownerId, bool emailDelivers)
+    public async Task<object> List(string ownerId)
     {
         await MarkMembers(ownerId);
         var list = await Db.Contacts.AsNoTracking().Where(c => c.OwnerId == ownerId).OrderBy(c => c.FirstName).ThenBy(c => c.LastName).ToListAsync();
-        var sentToday = await SentToday(ownerId);
-        var now = DateTime.UtcNow;
         return new
         {
-            emailDelivers,
-            dailyLimit = PerDay,
-            remainingToday = Math.Max(0, PerDay - sentToday),
             summary = new
             {
                 total = list.Count,
@@ -145,7 +134,6 @@ public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration 
                 joined = list.Count(c => c.Status == "joined"),
                 onNetwork = list.Count(c => c.Status == "member"),
                 optedOut = list.Count(c => c.Status == "opted_out"),
-                invitable = list.Count(c => Invitable(c, now)),
             },
             contacts = list.Select(c => new
             {
@@ -159,19 +147,9 @@ public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration 
                 connectedOn = c.ConnectedOn,
                 status = c.Status,
                 invitedAt = c.InvitedAt,
-                canRemind = c.Status == "invited" && Invitable(c, now),
                 memberId = c.JoinedMemberId,
             }),
         };
-    }
-
-    private static bool Invitable(Contact c, DateTime now) =>
-        c.Email is not null && (c.Status == "new" || (c.Status == "invited" && c.InviteCount < 2 && c.InvitedAt < now - ReminderAfter));
-
-    private Task<int> SentToday(string ownerId)
-    {
-        var since = DateTime.UtcNow.AddHours(-24);
-        return Db.Outbox.CountAsync(m => m.OwnerId == ownerId && m.Kind == "invite" && m.CreatedAt > since);
     }
 
     /// <summary>The owner's own contacts matching a name, company, position or email (for the global search box).</summary>
@@ -200,62 +178,41 @@ public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration 
 
     // ---------- invite ----------
 
-    public async Task<(InviteResult? result, string? error)> Invite(string ownerId, InviteRequest req, string baseUrl)
-    {
-        var note = (req.Note ?? "").Trim();
-        if (note.Length > MaxNote) return (null, "Keep the personal note under " + MaxNote + " characters.");
-        if (!req.All && (req.Ids is null || req.Ids.Count == 0)) return (null, "Choose who to invite.");
-        var owner = await Db.Members.FindAsync(ownerId) ?? throw new InvalidOperationException("Unknown member");
-
-        await MarkMembers(ownerId);
-        var q = Db.Contacts.Where(c => c.OwnerId == ownerId);
-        if (!req.All) { var ids = req.Ids!.Distinct().ToList(); q = q.Where(c => ids.Contains(c.Id)); }
-        var chosen = await q.OrderBy(c => c.Id).ToListAsync();
-
-        var hashes = chosen.Where(c => c.Email is not null).Select(c => EmailHash(c.Email!)).Distinct().ToList();
-        var optedOut = (await Db.OptOuts.Where(o => hashes.Contains(o.EmailHash)).Select(o => o.EmailHash).ToListAsync()).ToHashSet();
-
-        var remaining = Math.Max(0, PerDay - await SentToday(ownerId));
-        int queued = 0, noEmail = 0, already = 0, onNetwork = 0, opted = 0, over = 0;
-        var now = DateTime.UtcNow;
-        foreach (var c in chosen)
-        {
-            if (c.Status is "member" or "joined") { onNetwork++; continue; }
-            if (c.Status == "opted_out" || (c.Email is not null && optedOut.Contains(EmailHash(c.Email)))) { c.Status = "opted_out"; opted++; continue; }
-            if (c.Email is null) { noEmail++; continue; }
-            if (!Invitable(c, now)) { already++; continue; }
-            if (queued >= remaining) { over++; continue; }
-
-            c.InviteCode ??= NewCode();
-            c.Status = "invited";
-            c.InvitedAt = now;
-            c.InviteCount++;
-            Db.Outbox.Add(InviteMail(owner, c, note, baseUrl, reminder: c.InviteCount > 1));
-            queued++;
-        }
-        await Db.SaveChangesAsync();
-        return (new InviteResult(queued, noEmail, already, onNetwork, opted, over, PerDay), null);
-    }
-
-    /// <summary>A personal invite link to share by hand (for example in a LinkedIn message).</summary>
+    /// <summary>A personal invitation the member sends from their own email or LinkedIn. No url for people who are
+    /// already here or who asked not to be invited.</summary>
     public async Task<object?> Link(string ownerId, int id, string baseUrl)
     {
         var c = await Db.Contacts.FirstOrDefaultAsync(x => x.OwnerId == ownerId && x.Id == id);
         if (c is null) return null;
-        if (c.Status is "member" or "joined") return new { url = (string?)null, message = (string?)null, status = c.Status };
-        c.InviteCode ??= NewCode();
+        if (c.Status is "new" or "invited" && c.Email is not null)
+        {
+            var hash = EmailHash(c.Email);
+            if (await Db.OptOuts.AnyAsync(o => o.EmailHash == hash)) c.Status = "opted_out";
+        }
+        if (c.Status is "new" or "invited") c.InviteCode ??= NewCode();
         await Db.SaveChangesAsync();
-        var owner = await Db.Members.FindAsync(ownerId);
-        var url = InviteUrl(baseUrl, c.InviteCode);
-        var message = "Hi " + c.FirstName + ", I’ve moved my inbound business requests to " + core.Catalog.BrandName +
-            ": an AI agent I control screens them, so the relevant ones get my full attention. Setting up your own agent takes two minutes, and this link connects us there: " + url;
-        return new { url, message, status = c.Status };
+        if (c.Status is not ("new" or "invited")) return new { url = (string?)null, subject = (string?)null, message = (string?)null, status = c.Status };
+        var url = InviteUrl(baseUrl, c.InviteCode!);
+        var brand = core.Catalog.BrandName;
+        var message = "Hi " + c.FirstName + ",\n\nI’ve moved my inbound business requests to " + brand +
+            ": an AI agent I control screens them, so the relevant ones get my full attention. Setting up your own agent takes two minutes, and this link connects us there:\n\n" + url;
+        return new { url, subject = "Connecting on " + brand, message, status = c.Status };
+    }
+
+    /// <summary>The member opened or copied the invitation; the list shows when.</summary>
+    public async Task<bool> Shared(string ownerId, int id)
+    {
+        var c = await Db.Contacts.FirstOrDefaultAsync(x => x.OwnerId == ownerId && x.Id == id);
+        if (c is null || c.Status is not ("new" or "invited")) return false;
+        c.Status = "invited";
+        c.InvitedAt = DateTime.UtcNow;
+        c.InviteCount++;
+        await Db.SaveChangesAsync();
+        return true;
     }
 
     public async Task<int> DeleteAll(string ownerId)
     {
-        var pending = await Db.Outbox.Where(m => m.OwnerId == ownerId && m.Kind == "invite" && m.Status == "pending").ToListAsync();
-        Db.Outbox.RemoveRange(pending);
         var all = await Db.Contacts.Where(c => c.OwnerId == ownerId).ToListAsync();
         Db.Contacts.RemoveRange(all);
         await Db.SaveChangesAsync();
@@ -283,9 +240,8 @@ public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration 
         {
             var hash = EmailHash(c.Email);
             if (!await Db.OptOuts.AnyAsync(o => o.EmailHash == hash)) Db.OptOuts.Add(new EmailOptOut { EmailHash = hash, CreatedAt = DateTime.UtcNow });
-            // Nobody else's import can invite this address again, and anything still queued is cancelled.
+            // Nobody else's import can make an invitation for this address again.
             foreach (var other in await Db.Contacts.Where(x => x.Email == c.Email && (x.Status == "new" || x.Status == "invited")).ToListAsync()) other.Status = "opted_out";
-            Db.Outbox.RemoveRange(await Db.Outbox.Where(m => m.To == c.Email && m.Kind == "invite" && m.Status == "pending").ToListAsync());
         }
         await Db.SaveChangesAsync();
         return true;
@@ -305,46 +261,6 @@ public sealed class Contacts(AgentCore core, EmailOptions email, IConfiguration 
             foreach (var other in await Db.Contacts.Where(x => x.Id != c.Id && x.Email == joined.Email && (x.Status == "new" || x.Status == "invited")).ToListAsync())
             { other.Status = "member"; other.JoinedMemberId = joined.Id; }
         await Db.SaveChangesAsync();
-    }
-
-    // ---------- the email ----------
-
-    private OutboundEmail InviteMail(Member owner, Contact c, string note, string baseUrl, bool reminder)
-    {
-        var brand = core.Catalog.BrandName;
-        note = note.Replace("{first}", c.FirstName, StringComparison.OrdinalIgnoreCase);
-        var url = InviteUrl(baseUrl, c.InviteCode!);
-        var optOut = baseUrl.TrimEnd('/') + "/#optout." + c.InviteCode;
-        var ownerFirst = owner.Name.Split(' ')[0];
-        var subject = reminder ? "Reminder: " + owner.Name + " invited you to " + brand : owner.Name + " invited you to " + brand;
-        var pitch = owner.Name + " (" + owner.Headline + ") uses " + brand + ", a professional network where an AI agent you control screens business requests. The relevant ones reach you with a short brief; the rest get a polite answer.";
-        var why = "You’re connected with " + ownerFirst + " on LinkedIn, which is why you got this invitation. You’ll get at most one reminder.";
-
-        var text = new StringBuilder()
-            .Append("Hi ").Append(c.FirstName).Append(",\n\n")
-            .Append(note.Length > 0 ? note + "\n— " + ownerFirst + "\n\n" : "")
-            .Append(pitch).Append("\n\n")
-            .Append("Set up your agent (about two minutes): ").Append(url).Append("\n\n")
-            .Append(why).Append('\n')
-            .Append("Don’t want invitations to this address? ").Append(optOut).Append('\n')
-            .ToString();
-
-        string H(string s) => WebUtility.HtmlEncode(s);
-        var html = "<!doctype html><html><body style=\"margin:0;background:#f4f6f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#15201c\">" +
-            "<div style=\"max-width:520px;margin:0 auto;padding:32px 20px\"><div style=\"background:#fff;border:1px solid #dfe5e2;border-radius:12px;padding:28px\">" +
-            "<p style=\"margin:0 0 16px;font-size:16px\">Hi " + H(c.FirstName) + ",</p>" +
-            (note.Length > 0 ? "<p style=\"margin:0 0 16px;font-size:16px;white-space:pre-line;border-left:3px solid #0d7a69;padding-left:12px\">" + H(note) + "<br>— " + H(ownerFirst) + "</p>" : "") +
-            "<p style=\"margin:0 0 20px;font-size:15px;line-height:1.5;color:#3b4a44\">" + H(pitch) + "</p>" +
-            "<p style=\"margin:0 0 24px\"><a href=\"" + H(url) + "\" style=\"display:inline-block;background:#0d7a69;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:8px\">Set up your agent</a></p>" +
-            "<p style=\"margin:0;font-size:13px;line-height:1.5;color:#65746e\">" + H(why) + "<br><a href=\"" + H(optOut) + "\" style=\"color:#65746e\">Don’t send me invitations</a></p>" +
-            "</div></div></body></html>";
-
-        return new OutboundEmail
-        {
-            Kind = "invite", OwnerId = owner.Id, ContactId = c.Id, To = c.Email!, ReplyTo = owner.Email,
-            FromName = owner.Name + " via " + (email.FromName.Length > 0 ? email.FromName : brand),
-            Subject = subject, Text = text, Html = html, UnsubscribeUrl = optOut, CreatedAt = DateTime.UtcNow,
-        };
     }
 
     // ---------- helpers ----------

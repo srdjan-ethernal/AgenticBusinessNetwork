@@ -79,6 +79,27 @@ public sealed class OpenSendingTests(AccountMailFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task A_weak_match_waits_for_the_owner_unless_the_owner_lets_the_agent_decline()
+    {
+        var ana = await factory.Person("ana@weak.example", "Ana Weak");
+        var bob = await factory.Person("bob@weak.example", "Bob Weak", ["Hospitality & tourism"]);
+        var eva = await factory.Person("eva@weak.example", "Eva Weak");
+        await bob.Policy(p => p["thresholds"] = new JsonObject { ["high"] = 95, ["medium"] = 90 });
+        const string offer = "We have a special offer on our CRM platform, book a demo this week.";
+
+        var (_, sent) = await ana.Write(bob.Id, offer);
+        Assert.Equal("queued_for_digest", (string)sent["status"]!);
+        var request = (await bob.Thread(ana.Id))["request"]!;
+        (await bob.C.PostAsJsonAsync("/api/intents/" + (string)request["id"]! + "/action", new { action = "accept" })).EnsureSuccessStatusCode();
+        Assert.Equal(offer, (string)(await ana.Thread(bob.Id))["messages"]![0]!["text"]!);
+
+        await bob.Policy(p => p["autonomy"]!["autoDecline"] = true);
+        (_, sent) = await eva.Write(bob.Id, offer);
+        Assert.Equal("declined", (string)sent["status"]!);
+        Assert.NotNull(sent["reason"]);
+    }
+
+    [Fact]
     public async Task The_agent_asks_in_the_conversation_and_passes_on_the_answer()
     {
         var ana = await factory.Person("ana@ask.example", "Ana Ask");
@@ -372,7 +393,18 @@ public sealed class AgentDecidesTests(AiFactory factory) : IClassFixture<AiFacto
         Assert.Equal("Dobar dan, zanima me vas med.", (string)(await bob.Thread(buyer.Id))["messages"]![0]!["text"]!);
         Assert.Contains(factory.Model.Decided, d => d.input.SenderName == "Honey Buyer" && d.instructions.Contains("honey"));
 
-        var no = (await Settled(agency, bob.Id))["agent"]!;
+        // The agent would decline, but unless the owner allows that it only sorts: Bob decides.
+        Assert.Equal("queued_for_digest", (string)(await Settled(agency, bob.Id))["agent"]!["status"]!);
+        Assert.Equal("low", (string)(await bob.Boot())["intents"]!.AsArray().First(x => (string)x!["from"]! == agency.Id)!["agentLane"]!);
+        Assert.NotNull((await bob.Thread(agency.Id))["request"]);
+
+        // Once he allows it, the next one is declined, and the first one still waits for him.
+        await bob.Policy(p => p["autonomy"]!["autoDecline"] = true);
+        Assert.Equal("queued_for_digest", (string)(await agency.Thread(bob.Id))["agent"]!["status"]!);
+        var second = await factory.Person("agency2@ai.example", "Second Agency");
+        factory.Model.Verdicts["Second Agency"] = new("decline", "It is an agency, which you never want.", "", "marketing");
+        await second.Write(bob.Id, "Hello, we run adverts for small brands.");
+        var no = (await Settled(second, bob.Id))["agent"]!;
         Assert.Equal("declined", (string)no["status"]!);
         // The sender gets a fixed reason, never the model's words about the owner's wishes.
         Assert.DoesNotContain("agency", no.ToJsonString());

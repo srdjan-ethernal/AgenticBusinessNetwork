@@ -76,9 +76,10 @@
     intent.generic = E.parseText(intent.text).intent.generic;
     const sender = { name: s.display_name || 'Sender', rep: rep.network_score == null ? 50 : rep.network_score, verified: s.verified_claims || [], abuse: rep.recent_abuse_flags || 0, mutuals: 0 };
     const r = E.evaluate(intent, A.S.policy, sender);
-    const status = { high: 'delivered', medium: r.questions.length ? 'qualifying' : 'queued_for_digest', low: 'declined', declined: 'declined', blocked: 'rejected' }[r.lane];
+    const lowStatus = A.S.policy.autonomy.autoDecline ? 'declined' : 'queued_for_digest';
+    const status = { high: 'delivered', medium: r.questions.length ? 'qualifying' : 'queued_for_digest', low: lowStatus, declined: 'declined', blocked: 'rejected' }[r.lane];
     const res = {
-      sender_sees: { status: status, open_questions: r.lane === 'medium' ? r.questions.map(function (q, i) { return { id: 'q_' + (i + 1), type: q.type, text: q.q }; }) : [], decline_reason: r.lane === 'low' || r.lane === 'declined' ? 'A short, polite reason' : null },
+      sender_sees: { status: status, open_questions: r.lane === 'medium' ? r.questions.map(function (q, i) { return { id: 'q_' + (i + 1), type: q.type, text: q.q }; }) : [], decline_reason: status === 'declined' ? 'A short, polite reason' : null },
       recipient_sees: { lane: E.LABEL[r.lane].toUpperCase(), priority_score: r.score, explanation: r.why, reasons: r.reasons.map(function (x) { return x[1]; }), penalties: r.pens.map(function (p) { return { reason: p[0], points: -p[1] }; }) },
     };
     out.innerHTML = '<div class="row wrap" style="margin-bottom:8px">' + A.ui.lane(r.lane) + '<span class="small muted">Scored by the fixed rules of ' + (A.S.signedIn ? 'your policy' : 'the demo policy') + '</span></div>' + code(res);

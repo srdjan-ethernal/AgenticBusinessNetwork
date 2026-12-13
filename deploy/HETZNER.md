@@ -71,9 +71,8 @@ also lets you (with the same code) look around as a member of the fictional demo
 | `GEMINI_API_KEY`, `GEMINI_PAID`, `GEMINI_MODEL` | —, `false`, `gemini-3.8-flash,gemini-3.5-flash-lite` | Gemini as the AI behind the agents (see below). Empty: fixed rules only |
 | `ANTHROPIC_API_KEY` | — | Claude instead of Gemini. Used when there is no Gemini key |
 | `ANTHROPIC_MODEL`, `AI_DAILY_BUDGET_USD` | `claude-opus-5-5`, `5` | Model, and the daily spending cap after which model calls stop until midnight UTC |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | — | Outgoing mail for invitations (see below). Empty: no email is sent |
-| `MAIL_FROM`, `MAIL_FROM_NAME` | — | Sender address; invitations go out as "Member Name via MAIL_FROM_NAME" with Reply-To the member |
-| `INVITES_PER_DAY` | `200` | Invitations one member may send per 24 hours |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | — | Outgoing mail to members (see below). Empty: no email is sent |
+| `MAIL_FROM`, `MAIL_FROM_NAME` | — | Sender address and name |
 | `ADMIN_EMAILS` | — | Moderators: email addresses of members with a confirmed email, separated by commas. They get **Moderation** in the account menu |
 | `LEGAL_OPERATOR`, `LEGAL_ADDRESS`, `LEGAL_CONTACT` | — | Who runs the server (person or company), its address, and the email for privacy and complaints. Shown on `/privacy` and `/terms`; set all three before opening sign-up |
 
@@ -122,20 +121,20 @@ Google and no password is created. An existing account with the same, Google-ver
 linked on first use. Sign-up rules still apply: while `ACCESS_CODE` is set, new people need the code or
 a personal invitation.
 
-### Email (confirmations, password reset, digest, invitations)
+### Email (confirmations, password reset, digest)
 
-The server sends email for confirmation links, password resets, the daily digest and invitations to
-imported LinkedIn contacts (**Network → Import connections**). For that it needs SMTP:
+The server sends email for confirmation links, password resets, the daily digest and unread messages. For that it
+needs SMTP:
 
 1. **Hetzner blocks outgoing ports 25 and 465** on new servers, so don't run your own mail server. Use a
    transactional email provider (Postmark, Brevo, Mailgun, Amazon SES and similar) on port **587**.
 2. At the provider, verify the domain of `MAIL_FROM` and add the **SPF and DKIM** DNS records it gives you
-   (and a DMARC record). Without them invitations land in spam.
+   (and a DMARC record). Without them these emails land in spam.
 3. Put the provider's SMTP host, user and password into `.env`, then `docker compose up -d`.
 
-Without SMTP the app refuses email invitations (it does not pretend to send them); personal invite
-links, which members paste into LinkedIn messages, work either way. Every invitation has a one-click
-"don't send me invitations" link, and that opt-out applies to all members.
+The server never writes to people who have no account. Invitations to imported LinkedIn contacts (**Network → Import
+connections**) are personal links that members send from their own mailbox or LinkedIn. “Don’t invite me” links in
+invitations sent by older versions keep working, and that opt-out applies to all members.
 
 ## 5. Update to the latest version
 

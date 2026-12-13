@@ -66,6 +66,10 @@ public sealed class Digests(AgentCore core, EmailOptions email, IConfiguration c
             : $"Your agent screened {intents.Count} new {(intents.Count == 1 ? "intent" : "intents")}: {N(Lanes.High)} HIGH, {N(Lanes.Medium)} MEDIUM, {N(Lanes.Low)} LOW"
               + (N(Lanes.Declined) + N(Lanes.Blocked) > 0 ? $", and it declined or blocked {N(Lanes.Declined) + N(Lanes.Blocked)} for you." : ".");
 
+        // Weak matches the agent may not decline on its own.
+        var weak = intents.Count(i => i.EffectiveLane == Lanes.Low && i.Status == null);
+        if (weak > 0) summary += $" {weak} weak {(weak == 1 ? "match waits" : "matches wait")} in the inbox for you to decide.";
+
         var text = new StringBuilder();
         string H(string s) => WebUtility.HtmlEncode(s);
         var html = new StringBuilder();

@@ -193,7 +193,7 @@ public sealed class Contact
     public string? Position { get; set; }
     public string? LinkedInUrl { get; set; }
     public string? ConnectedOn { get; set; }
-    /// <summary>new · invited · joined · member (already on the network) · opted_out</summary>
+    /// <summary>new · invited (the member shared the link) · joined · member (already on the network) · opted_out</summary>
     public string Status { get; set; } = "new";
     /// <summary>Single-use code in the invite link; lets the contact join even while sign-up is invite-only.</summary>
     public string? InviteCode { get; set; }
@@ -207,7 +207,7 @@ public sealed class Contact
 public sealed class OutboundEmail
 {
     public int Id { get; set; }
-    public string Kind { get; set; } = "invite";
+    public string Kind { get; set; } = "";
     public string? OwnerId { get; set; }
     public int? ContactId { get; set; }
     public string To { get; set; } = "";

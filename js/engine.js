@@ -178,7 +178,7 @@
     const action = {
       high: 'Escalate to you with a brief',
       medium: nq && au.autoQuestion ? 'Ask ' + nq + ' qualification question' + (nq > 1 ? 's' : '') : au.digest ? 'Batch into your ' + (au.digestTime || '08:30') + ' digest' : 'Hold for review',
-      low: au.autoDecline ? 'Decline politely with a reason' : 'Archive quietly',
+      low: au.autoDecline ? 'Decline politely with a reason' : 'Keep for you to decide',
       declined: 'Declined with a reason',
       blocked: 'Blocked and reported',
     }[lane];

@@ -194,7 +194,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         var open = AgentCore.OpenQuestions(it, messages);
         var policy = await core.PolicyFor(it.RecipientId);
         var ev = await core.Evaluate(it, policy);
-        var (status, reason) = SenderStatus(it, ev, open.Count, policy.Autonomy.AutoDecline, messages, SenderReason(ev, it.Category));
+        var (status, reason) = SenderStatus(it, ev, open.Count, messages, SenderReason(ev, it.Category));
         return new SenderView(
             it.Id, status, recipient?.Name ?? "", recipient?.AgentAddress ?? "",
             open.Select((q, n) => new OpenQuestion("q_" + (n + 1), q.Type, q.Q)).ToList(),
@@ -204,7 +204,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
     }
 
     /// <summary>What the sender is allowed to see. The lane and score stay private to the recipient.</summary>
-    public static (string status, string? reason) SenderStatus(Intent it, Evaluation ev, int openQuestions, bool autoDecline, List<IntentMessage> messages, string senderReason)
+    public static (string status, string? reason) SenderStatus(Intent it, Evaluation ev, int openQuestions, List<IntentMessage> messages, string senderReason)
     {
         var declineText = messages.LastOrDefault(m => m.Kind == "decline")?.Text;
         switch (it.Status)
@@ -222,7 +222,8 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         {
             Lanes.Blocked => ("rejected", "This intent was not delivered."),
             Lanes.Declined => ("declined", senderReason),
-            Lanes.Low => autoDecline ? ("declined", senderReason) : ("closed", null),
+            // Nothing was declined until somebody says so, whatever the owner's setting is today.
+            Lanes.Low => declineText is null ? ("queued_for_digest", null) : ("declined", declineText),
             Lanes.Medium => openQuestions > 0 ? ("qualifying", null) : ("queued_for_digest", null),
             _ => ("delivered", null),
         };

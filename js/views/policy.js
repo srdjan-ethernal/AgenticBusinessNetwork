@@ -23,7 +23,7 @@
         '<label class="sr" for="pol-inst">Instructions for your agent</label><textarea class="textarea" id="pol-inst" rows="5" maxlength="1500" data-ch="pol-inst" data-in="pol-inst" placeholder="For example: Pass on anyone who wants to buy or asks about delivery. I’m looking for a packaging supplier until March. No agencies, no crypto. If someone offers software, ask what it costs first.">' + esc(p.instructions || '') + '</textarea>' +
         '<div class="row between small muted" style="margin-top:4px"><span></span><span class="num" id="pol-inst-n">' + (p.instructions || '').length + ' / 1,500</span></div>' +
         (note ? '<div class="note" style="margin-top:8px">' + I('info') + '<div class="small">' + note + '</div></div>' : '') +
-        '<div style="margin-top:8px">' + row('Let my agent decide with AI', 'It weighs every message against your words. Closed categories, blocked topics and the blocklist always win. When this is off, only the rules decide.', sw('sw-ai', 'autonomy.aiDecides', a.aiDecides !== false)) +
+        '<div style="margin-top:8px">' + row('Let my agent decide with AI', 'It weighs every message against your words. What doesn’t fit waits in the LOW lane, unless you let your agent decline it under “What your agent may do on its own”. Closed categories, blocked topics and the blocklist always win. When this is off, only the rules decide.', sw('sw-ai', 'autonomy.aiDecides', a.aiDecides !== false)) +
         row('Put accepted messages straight into Messages', 'When this is off, accepted messages wait in the Agent Inbox until you open them.', sw('sw-aa', 'autonomy.autoAccept', a.autoAccept !== false)) + '</div></section>';
     },
     templates: function () {
@@ -89,7 +89,7 @@
     autonomy: function () {
       const a = P().autonomy;
       return '<section class="card sec" id="pc-autonomy"><div class="sec__h"><h2>What your agent may do on its own</h2></div>' +
-        row('Decline out-of-policy intents', 'Always with a reason, and a better route when one exists.', sw('sw-ad', 'autonomy.autoDecline', a.autoDecline)) +
+        row('Decline weak matches without asking me', 'When this is off, your agent keeps them in the LOW lane for you to decide. Categories you closed and topics you blocked are always declined, with a reason.', sw('sw-ad', 'autonomy.autoDecline', a.autoDecline)) +
         row('Ask qualification questions', 'Your agent asks the sender’s agent for missing evidence.', sw('sw-aq', 'autonomy.autoQuestion', a.autoQuestion)) +
         row('Batch MEDIUM into a daily digest', 'Delivered at <input class="input" type="time" id="dg-time" value="' + a.digestTime + '" data-ch="digest-time" style="width:auto;min-height:28px;padding:2px 8px;display:inline-block"> in your time zone.', sw('sw-dg', 'autonomy.digest', a.digest)) +
         row('Escalate HIGH to me right away', 'Push notification with the 90-second brief.', sw('sw-es', 'autonomy.escalate', a.escalate)) +

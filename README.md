@@ -31,7 +31,7 @@ assistant; the recipient's agent decides what gets through. The name comes from 
 | `#jobs`, `#jobs.mine`, `#job.<id>` | Open jobs (public), your applications, one posting with its applicants for the company's admins |
 | `#moderation` | Reports, members and history, for the people in `ADMIN_EMAILS` only |
 | `#privacy`, `#terms` | The legal pages, also at `/privacy` and `/terms` without JavaScript |
-| `#contacts` | Import LinkedIn connections (data export .zip or Connections.csv) and invite them by email or personal link |
+| `#contacts` | Import LinkedIn connections (data export .zip or Connections.csv) and invite them with a personal link, sent from your own email or LinkedIn |
 | `#invite.<code>`, `#optout.<code>` | The invited person: prefilled sign-up that connects both agents, or stop all invitations |
 | `#pricing` | Plans from the business model (indicative pricing) |
 | `#developers` | API docs: quickstart, how the agent decides, REST, webhooks, MCP, limits, sandbox |
@@ -125,10 +125,10 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
   what you need with what others offer (and the other way round).
 - **LinkedIn import and invitations:** `POST /api/contacts/import` takes LinkedIn's data export (the
   .zip or `Connections.csv`), deduplicates by profile URL, and marks people who are already members.
-  `POST /api/contacts/invite` queues one email per contact (one reminder at most, after a week; a daily
-  limit per member; opt-outs are global and permanent); a background dispatcher sends them over SMTP
-  (MailKit) with retries. Contacts without an email get a personal link to share by hand. Joining
-  through an invitation uses up the code and makes both agents 1st-degree connections.
+  Knockero doesn't write to them: `POST /api/contacts/{id}/link` makes a personal link with a suggested
+  text, the member sends it from their own email or LinkedIn, and `/{id}/shared` notes when. Opt-outs are
+  global and permanent. Joining through an invitation uses up the code and makes both agents 1st-degree
+  connections.
 - **App API** for the web client: `/api/auth/signup|login`, `/api/bootstrap`, `PUT /api/profile`,
   `PUT /api/policy`, `/api/intents/{id}/ask|action|lane`, `/api/session` (development sign-in as a
   seeded demo member, separate from real accounts).
@@ -157,8 +157,7 @@ After a model change: `dotnet ef migrations add <Name> --project src/Agentic.Api
 Google sign-in locally: create an OAuth client with the redirect URI `http://localhost:5320/signin-google`,
 then `dotnet user-secrets set Auth:Google:ClientId <id> --project src/Agentic.Api` (and `ClientSecret`).
 
-Without `Email:Smtp:Host`, development writes emails to the log and production refuses to send
-invitations (personal links still work).
+Without `Email:Smtp:Host`, emails are only written to the log.
 
 Next: paid promotional messages, where half of what the sender pays goes to the recipient (needs a payment provider
 with payouts, identity checks and tax handling); Postgres.

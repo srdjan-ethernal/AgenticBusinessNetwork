@@ -88,7 +88,7 @@
     if (d.status) return '<div class="note note--good">' + I('check') + '<div class="grow"><b>' + esc(A.STATUS[d.status] || d.status) + '</b>' + (d.detail ? '<div class="small">' + esc(d.detail) + '</div>' : '') + '</div>' + (A.live && TALK[d.status] && r.it.from.indexOf('anon-') !== 0 ? '<a class="btn btn--secondary btn--sm" href="#messages.' + esc(r.it.from) + '">' + I('chat', 'ico-16') + 'Continue in messages</a>' : '') + '<button class="btn btn--tertiary btn--sm" data-act="ib-undo" data-id="' + id + '">Undo</button></div>';
     let h = '';
     if (r.it.agentPending) return '<div class="note">' + I('clock') + '<div class="grow"><b>Your agent is deciding</b><div class="small">It is reading this against your policy. You don’t need to do anything.</div></div></div>';
-    if (r.it.viaMessage && (r.lane === 'high' || r.lane === 'medium')) {
+    if (r.it.viaMessage && (r.lane === 'high' || r.lane === 'medium' || r.lane === 'low')) {
       h = b('btn--primary', 'ib-accept', 'Accept', 'check') + b('btn--secondary', 'ib-reply', 'Reply', 'reply') + b('btn--tertiary', 'ib-hold', 'Later') + b('btn--tertiary', 'ib-decline', 'Decline');
     } else if (r.lane === 'high') {
       if (r.it.action === 'intro') h = b('btn--primary', 'ib-intro', 'Draft intros', 'users') + b('btn--secondary', 'ib-reply', 'Reply') ;

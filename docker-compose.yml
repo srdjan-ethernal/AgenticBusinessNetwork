@@ -21,7 +21,6 @@ services:
       Email__Smtp__Password: ${SMTP_PASSWORD:-}
       Email__FromAddress: ${MAIL_FROM:-no-reply@localhost}
       Email__FromName: ${MAIL_FROM_NAME:-Knockero}
-      Invites__PerDay: ${INVITES_PER_DAY:-200}
       Admin__Emails: ${ADMIN_EMAILS:-}
       Legal__Operator: ${LEGAL_OPERATOR:-}
       Legal__Address: ${LEGAL_ADDRESS:-}

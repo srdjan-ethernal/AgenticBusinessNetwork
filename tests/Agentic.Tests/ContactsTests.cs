@@ -21,7 +21,7 @@ public sealed class FakeEmailSender : IEmailSender
     public Task SendAsync(OutboundEmail mail, CancellationToken ct) { Sent.Enqueue(mail); return Task.CompletedTask; }
 }
 
-/// <summary>Like <see cref="ApiFactory"/>, with mail captured in memory and a small daily invite limit.</summary>
+/// <summary>Like <see cref="ApiFactory"/>, with mail captured in memory.</summary>
 public sealed class MailFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), "agentic-mail-" + Guid.NewGuid().ToString("N") + ".db");
@@ -33,7 +33,6 @@ public sealed class MailFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Default", "Data Source=" + _dbPath);
         builder.UseSetting("Seed:Demo", "true");
         builder.UseSetting("Auth:AttemptsPer10Min", "1000");
-        builder.UseSetting("Invites:PerDay", "5");
         builder.UseSetting("Email:PollMs", "50");
         builder.UseSetting("Email:DelayMs", "0");
         builder.UseSetting("App:PublicUrl", "https://agentic.test");
@@ -89,23 +88,17 @@ public sealed class ContactsTests(MailFactory factory) : IClassFixture<MailFacto
         return ms.ToArray();
     }
 
-    private async Task<List<OutboundEmail>> WaitForMail(string to, int count = 1)
-    {
-        for (var i = 0; i < 100; i++)
-        {
-            var got = factory.Mail.Sent.Where(m => m.To == to).ToList();
-            if (got.Count >= count) return got;
-            await Task.Delay(50);
-        }
-        return factory.Mail.Sent.Where(m => m.To == to).ToList();
-    }
+    private static async Task<JsonObject> Contact(HttpClient c, string first) =>
+        (await c.GetFromJsonAsync<JsonObject>("/api/contacts"))!["contacts"]!.AsArray().First(x => (string)x!["first"]! == first)!.AsObject();
 
-    private static string CodeFrom(OutboundEmail mail)
+    private static async Task<JsonObject> Link(HttpClient c, string first) =>
+        (await (await c.PostAsync("/api/contacts/" + (int)(await Contact(c, first))["id"]! + "/link", null)).Content.ReadFromJsonAsync<JsonObject>())!;
+
+    private static string Code(JsonObject link)
     {
-        const string marker = "https://agentic.test/#invite.";
-        var at = mail.Text.IndexOf(marker, StringComparison.Ordinal);
-        Assert.True(at >= 0, "invite link missing");
-        return new string(mail.Text[(at + marker.Length)..].TakeWhile(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_').ToArray());
+        var url = (string)link["url"]!;
+        Assert.StartsWith("https://agentic.test/#invite.", url);
+        return url["https://agentic.test/#invite.".Length..];
     }
 
     [Fact]
@@ -140,7 +133,6 @@ public sealed class ContactsTests(MailFactory factory) : IClassFixture<MailFacto
 
         var list = await c.GetFromJsonAsync<JsonObject>("/api/contacts");
         Assert.Equal(3, (int)list!["summary"]!["total"]!);
-        Assert.Equal(2, (int)list["summary"]!["invitable"]!);
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await Upload(c, Encoding.UTF8.GetBytes(Csv("i")), "text/csv")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Upload(c, Encoding.UTF8.GetBytes("hello"))).StatusCode);
@@ -148,7 +140,7 @@ public sealed class ContactsTests(MailFactory factory) : IClassFixture<MailFacto
     }
 
     [Fact]
-    public async Task Invites_everyone_with_an_email_once_and_skips_members()
+    public async Task Members_send_invitations_themselves_and_the_site_never_writes_to_contacts()
     {
         await Owner("already.member@example.org", "Al Ready");
         var c = await Owner("inviter@example.org", "Iva Inviter");
@@ -158,39 +150,26 @@ public sealed class ContactsTests(MailFactory factory) : IClassFixture<MailFacto
         // Your own address in the export is never imported.
         Assert.Equal(4, (int)(await c.GetFromJsonAsync<JsonObject>("/api/contacts"))!["summary"]!["total"]!);
 
-        var res = await c.PostAsJsonAsync("/api/contacts/invite", new { all = true, note = "Would love to have you there, {first}." });
-        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        var r = await res.Content.ReadFromJsonAsync<JsonObject>();
-        Assert.Equal(2, (int)r!["queued"]!);
-        Assert.Equal(1, (int)r["noEmail"]!);
-        Assert.Equal(1, (int)r["onNetwork"]!);
+        var link = await Link(c, "Ana");
+        Assert.Contains("Hi Ana,", (string)link["message"]!);
+        Assert.Contains((string)link["url"]!, (string)link["message"]!);
+        Assert.Equal("Connecting on Knockero", (string)link["subject"]!);
+        Assert.Equal((string)link["url"]!, (string)(await Link(c, "Ana"))["url"]!);      // the same link every time
+        Assert.Equal("new", (string)(await Contact(c, "Ana"))["status"]!);               // making it isn't sending it
 
-        var mail = (await WaitForMail("ana.v@example.org")).Single();
-        Assert.Equal("Iva Inviter invited you to Knockero", mail.Subject);
-        Assert.Equal("inviter@example.org", mail.ReplyTo);
-        Assert.Contains("Hi Ana,", mail.Text);
-        Assert.Contains("Would love to have you there, Ana.", mail.Text);
-        Assert.Contains("https://agentic.test/#optout.", mail.Text);
-        Assert.Contains("Set up your agent", mail.Html);
-        await WaitForMail("lena.v@example.org");
+        var ana = (int)(await Contact(c, "Ana"))["id"]!;
+        Assert.Equal(HttpStatusCode.OK, (await c.PostAsync("/api/contacts/" + ana + "/shared", null)).StatusCode);
+        Assert.Equal("invited", (string)(await Contact(c, "Ana"))["status"]!);
+        Assert.NotNull((await Contact(c, "Ana"))["invitedAt"]);
 
-        // Nobody gets a second email right away.
-        var again = await (await c.PostAsJsonAsync("/api/contacts/invite", new { all = true })).Content.ReadFromJsonAsync<JsonObject>();
-        Assert.Equal(0, (int)again!["queued"]!);
-        Assert.Equal(2, (int)again["alreadyInvited"]!);
-    }
+        // People who are already here don't get one.
+        Assert.Null((await Link(c, "Al"))["url"]);
 
-    [Fact]
-    public async Task Daily_limit_caps_a_batch()
-    {
-        var c = await Owner("busy@example.org", "Bu Sy");
-        var extra = Enumerable.Range(1, 5).Select(i => $"P{i},Person,https://www.linkedin.com/in/p{i}-busy,p{i}.busy@example.org,Co,Role,01 Jan 2024").ToArray();
-        await Upload(c, Encoding.UTF8.GetBytes(Csv("b", extra)));
-        var r = await (await c.PostAsJsonAsync("/api/contacts/invite", new { all = true })).Content.ReadFromJsonAsync<JsonObject>();
-        Assert.Equal(5, (int)r!["queued"]!);
-        Assert.Equal(2, (int)r["overDailyLimit"]!);
-        var list = await c.GetFromJsonAsync<JsonObject>("/api/contacts");
-        Assert.Equal(0, (int)list!["remainingToday"]!);
+        // Bulk sending is gone, and nothing is queued for imported people.
+        Assert.False((await c.PostAsJsonAsync("/api/contacts/invite", new { all = true })).IsSuccessStatusCode);
+        using var scope = factory.Services.CreateScope();
+        Assert.DoesNotContain(scope.ServiceProvider.GetRequiredService<AgenticDb>().Outbox.ToList(), m => m.To is "ana.v@example.org" or "lena.v@example.org");
+        Assert.DoesNotContain(factory.Mail.Sent, m => m.To is "ana.v@example.org" or "lena.v@example.org");
     }
 
     [Fact]
@@ -198,8 +177,7 @@ public sealed class ContactsTests(MailFactory factory) : IClassFixture<MailFacto
     {
         var owner = await Owner("host@example.org", "Hos Tess");
         await Upload(owner, Encoding.UTF8.GetBytes(Csv("a")));
-        await owner.PostAsJsonAsync("/api/contacts/invite", new { all = true });
-        var code = CodeFrom((await WaitForMail("ana.a@example.org")).Single());
+        var code = Code(await Link(owner, "Ana"));
 
         var guest = Client();
         var info = await guest.GetFromJsonAsync<JsonObject>("/api/invites/" + code);
@@ -231,17 +209,17 @@ public sealed class ContactsTests(MailFactory factory) : IClassFixture<MailFacto
     {
         var first = await Owner("first.host@example.org", "Fir St");
         await Upload(first, Encoding.UTF8.GetBytes(Csv("o")));
-        await first.PostAsJsonAsync("/api/contacts/invite", new { all = true });
-        var code = CodeFrom((await WaitForMail("lena.o@example.org")).Single());
+        var code = Code(await Link(first, "Lena"));
 
         Assert.Equal(HttpStatusCode.OK, (await Client().PostAsync("/api/invites/" + code + "/optout", null)).StatusCode);
 
         // Another member imports the same person later: the address stays suppressed.
         var second = await Owner("second.host@example.org", "Sec Ond");
         await Upload(second, Encoding.UTF8.GetBytes(Csv("o")));
-        var r = await (await second.PostAsJsonAsync("/api/contacts/invite", new { all = true })).Content.ReadFromJsonAsync<JsonObject>();
-        Assert.Equal(1, (int)r!["optedOut"]!);
-        Assert.Equal(1, (int)r["queued"]!);   // Ana is still invited
+        var refused = await Link(second, "Lena");
+        Assert.Null(refused["url"]);
+        Assert.Equal("opted_out", (string)refused["status"]!);
+        Assert.NotNull((await Link(second, "Ana"))["url"]);
     }
 
     [Fact]

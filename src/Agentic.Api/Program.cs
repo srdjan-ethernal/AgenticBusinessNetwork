@@ -151,9 +151,6 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("parse", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.Identity?.IsAuthenticated == true ? "member:" + ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) : "ip:" + ctx.Connection.RemoteIpAddress,
         _ => new FixedWindowRateLimiterOptions { PermitLimit = parsePerHour, Window = TimeSpan.FromHours(1) }));
-    // Invitation batches, per member.
-    o.AddPolicy("invite", ctx => RateLimitPartition.GetFixedWindowLimiter("member:" + ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromHours(1) }));
     // Sign-up and password attempts, per IP.
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter("ip:" + ctx.Connection.RemoteIpAddress,
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPer10Min, Window = TimeSpan.FromMinutes(10) }));

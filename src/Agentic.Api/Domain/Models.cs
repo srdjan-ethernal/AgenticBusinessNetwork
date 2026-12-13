@@ -68,7 +68,9 @@ public sealed class Hours
 
 public sealed class Autonomy
 {
-    public bool AutoDecline { get; set; } = true;
+    /// <summary>Decline weak matches without asking the owner. Off unless the owner turns it on; closed categories and
+    /// blocked topics, which the owner chose, are declined either way.</summary>
+    public bool AutoDecline { get; set; }
     public bool AutoQuestion { get; set; } = true;
     public bool Digest { get; set; } = true;
     public string DigestTime { get; set; } = "08:30";

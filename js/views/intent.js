@@ -85,7 +85,7 @@
     if (data.it.generic >= 2) tips.push('Cut the stock phrases');
     if (!A.live && r.lane === 'medium' && st.mode === 'public' && !data.it.evidence.some(function (e) { return e.type === 'context'; })) tips.push('Say who referred you (add Context evidence)');
     el.innerHTML = '<div class="row between"><h2 class="card__h">Routing forecast</h2><span class="small muted">Live</span></div>' +
-      '<div class="forecast">' + A.ui.gauge(r.score, r.lane) + '<div class="grow stack-4">' + A.ui.lane(r.lane) + '<div class="small b">' + esc(r.action) + '</div></div></div>' +
+      '<div class="forecast">' + A.ui.gauge(r.score, r.lane) + '<div class="grow stack-4">' + A.ui.lane(r.lane) + '<div class="small b">' + esc(A.live && r.lane === 'low' ? f + ' decides, or the agent declines it with a reason' : r.action) + '</div></div></div>' +
       '<p class="small muted">' + esc(r.why) + '</p>' +
       (tips.length ? '<div class="stack-4"><div class="eyebrow">To improve</div><ul class="stack-4">' + tips.slice(0, 5).map(function (t) { return '<li class="reason reason--warn">' + I('warn') + '<span class="small">' + esc(t) + '</span></li>'; }).join('') + '</ul></div>' : '<div class="note note--good">' + I('check') + '<span class="small">Everything ' + esc(f) + '’s agent asks for is here.</span></div>');
     const sug = document.getElementById('f-ev-sug');
