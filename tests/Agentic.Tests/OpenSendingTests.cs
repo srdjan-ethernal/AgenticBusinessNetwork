@@ -89,6 +89,9 @@ public sealed class OpenSendingTests(AccountMailFactory factory) : IClassFixture
         Assert.Equal("qualifying", (string)sent["status"]!);
         Assert.NotNull(sent["question"]);
         var t = await ana.Thread(bob.Id);
+        // At first contact the sender is told that an AI answers, and whose it is.
+        foreach (var notice in new[] { (string?)sent["notice"], (string?)t["agent"]!["notice"], (string?)(await factory.CreateClient().GetFromJsonAsync<JsonObject>("/v1/agents/" + bob.Address + "/card"))!["notice"] })
+            Assert.StartsWith("You are dealing with Bob Ask’s AI assistant, not with Bob Ask in person.", notice);
         Assert.True((bool)t["agent"]!["asks"]!);
         Assert.True((bool)t["canSend"]!);
         Assert.Empty((await bob.C.GetFromJsonAsync<JsonArray>("/api/messages"))!);     // nothing has reached Bob yet
@@ -364,7 +367,8 @@ public sealed class AgentDecidesTests(AiFactory factory) : IClassFixture<AiFacto
         await agency.Write(bob.Id, "Hello, we make campaigns for small brands.");
         await curious.Write(bob.Id, "Dobar dan, imate li meda?");
 
-        Assert.Null((await Settled(buyer, bob.Id))["agent"]);
+        var settled = await Settled(buyer, bob.Id);
+        Assert.True(settled["agent"] is null, settled.ToJsonString());
         Assert.Equal("Dobar dan, zanima me vas med.", (string)(await bob.Thread(buyer.Id))["messages"]![0]!["text"]!);
         Assert.Contains(factory.Model.Decided, d => d.input.SenderName == "Honey Buyer" && d.instructions.Contains("honey"));
 

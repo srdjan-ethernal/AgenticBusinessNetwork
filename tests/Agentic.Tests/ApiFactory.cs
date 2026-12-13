@@ -18,10 +18,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Auth:AttemptsPer10Min", "1000");
     }
 
+    /// <summary>Lets go of one database file. Clearing all pools would close the ones other tests are using.</summary>
+    public static void Release(string dbPath)
+    {
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + dbPath);
+        Microsoft.Data.Sqlite.SqliteConnection.ClearPool(c);
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        ApiFactory.Release(_dbPath);
         foreach (var f in new[] { _dbPath, _dbPath + "-shm", _dbPath + "-wal" })
             if (File.Exists(f)) File.Delete(f);
     }

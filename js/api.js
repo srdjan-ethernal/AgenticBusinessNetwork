@@ -42,7 +42,7 @@
       if (!res.ok) return false;
       const h = await res.json();
       if (!h || h.mode !== 'live') return false;
-      L.on = true; L.devLogin = !!h.devLogin; L.signupOpen = h.signup !== false; L.google = !!h.google; L.ai = !!h.ai; L.email = !!h.email; L.accessCodeRequired = !!h.accessCodeRequired; A.live = true;
+      L.on = true; L.devLogin = !!h.devLogin; L.signupOpen = h.signup !== false; L.google = !!h.google; L.ai = !!h.ai; L.aiShares = !!h.aiShares; L.email = !!h.email; L.accessCodeRequired = !!h.accessCodeRequired; A.live = true;
       A.Engine.now = new Date();
       return true;
     } catch (e) { return false; }

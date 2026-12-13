@@ -26,6 +26,9 @@ services:
       Legal__Operator: ${LEGAL_OPERATOR:-}
       Legal__Address: ${LEGAL_ADDRESS:-}
       Legal__Contact: ${LEGAL_CONTACT:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_PAID: ${GEMINI_PAID:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
       AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD:-5}

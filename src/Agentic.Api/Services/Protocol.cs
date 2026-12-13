@@ -40,7 +40,7 @@ public sealed record OpenQuestion(string Id, string Type, string Text);
 public sealed record ViewMessage(string From, string Kind, string Text, DateTime At);
 public sealed record SenderView(
     string IntentId, string Status, string RecipientName, string RecipientAddress, List<OpenQuestion> OpenQuestions,
-    string? DeclineReason, List<ViewMessage> Messages, DateTime CreatedAt, DateTime UpdatedAt, string? SenderToken);
+    string? DeclineReason, List<ViewMessage> Messages, DateTime CreatedAt, DateTime UpdatedAt, string? SenderToken, string Notice);
 
 public sealed record ProtocolError(string Error, string Message);
 
@@ -200,7 +200,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
             open.Select((q, n) => new OpenQuestion("q_" + (n + 1), q.Type, q.Q)).ToList(),
             reason,
             messages.Select(m => new ViewMessage(m.Who == "owner" ? "recipient" : m.Who, m.Kind, m.Text, m.At)).ToList(),
-            it.ReceivedAt, it.UpdatedAt, includeToken);
+            it.ReceivedAt, it.UpdatedAt, includeToken, Notice(recipient?.Name ?? "the recipient"));
     }
 
     /// <summary>What the sender is allowed to see. The lane and score stay private to the recipient.</summary>
@@ -228,6 +228,11 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         };
     }
 
+    /// <summary>Senders are told at first contact that they deal with an AI and whose it is (EU AI Act, article 50).
+    /// Part of every answer about something that goes through an agent, also over the API and MCP.</summary>
+    public static string Notice(string name) =>
+        "You are dealing with " + name + "’s AI assistant, not with " + name + " in person. It reads the message first and can ask questions, pass it on or decline it automatically.";
+
     public async Task<object?> AgentCard(string address)
     {
         address = address.Trim().ToLowerInvariant();
@@ -240,7 +245,8 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         return new
         {
             name = m.Name + "’s agent",
-            description = "Recipient agent for " + m.Name + ", " + m.Headline + ".",
+            notice = Notice(m.Name),
+            description = "AI assistant that reads incoming messages for " + m.Name + ", " + m.Headline + ".",
             address = m.AgentAddress,
             version = core.Catalog.ProtocolVersion,
             skills = new object[]

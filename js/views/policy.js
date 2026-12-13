@@ -17,9 +17,9 @@
     instructions: function () {
       const p = P(), a = p.autonomy;
       const note = !A.live ? 'In this demo the rules below decide. On the live network your agent also reads this text.'
-        : A.Live.ai ? '' : 'This server has no language model connected yet, so for now only the rules below decide. Your text is saved and used as soon as there is one.';
+        : A.Live.ai ? (A.Live.aiShares ? 'The AI runs on Google’s free plan: Google may use this text and the messages you get to improve its products, and people there may read them. Leave out anything confidential. <a class="link" href="#privacy">Privacy policy</a>' : '') : 'This server has no language model connected yet, so for now only the rules below decide. Your text is saved and used as soon as there is one.';
       return '<section class="card sec" id="pc-instructions"><div class="sec__h"><h2>Tell your agent in your own words</h2></div>' +
-        '<p class="small muted" style="margin-bottom:12px">Anyone can write to you. Say what you want to hear about and what you don’t, in any language. Only you and your agent see this; senders never do.</p>' +
+        '<p class="small muted" style="margin-bottom:12px">Anyone can write to you. Say what you want to hear about and what you don’t, in any language. Senders never see this.</p>' +
         '<label class="sr" for="pol-inst">Instructions for your agent</label><textarea class="textarea" id="pol-inst" rows="5" maxlength="1500" data-ch="pol-inst" data-in="pol-inst" placeholder="For example: Pass on anyone who wants to buy or asks about delivery. I’m looking for a packaging supplier until March. No agencies, no crypto. If someone offers software, ask what it costs first.">' + esc(p.instructions || '') + '</textarea>' +
         '<div class="row between small muted" style="margin-top:4px"><span></span><span class="num" id="pol-inst-n">' + (p.instructions || '').length + ' / 1,500</span></div>' +
         (note ? '<div class="note" style="margin-top:8px">' + I('info') + '<div class="small">' + note + '</div></div>' : '') +

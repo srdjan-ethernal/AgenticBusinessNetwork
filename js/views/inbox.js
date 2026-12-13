@@ -167,10 +167,10 @@
       const u = A.P(s ? s.to : ''), me = A.P(A.me);
       let h = (v.messages || []).map(function (m) {
         const mine = m.from === 'sender';
-        const who = mine ? 'You' : m.from === 'recipient' ? esc(u.name) : esc(u.name) + '’s agent';
+        const who = mine ? 'You' : m.from === 'recipient' ? esc(u.name) : esc(u.name) + '’s AI agent';
         const av = mine ? A.avatar(me, 32) : m.from === 'recipient' ? A.avatar(u, 32) : '<span class="agent-av agent-av--ext">' + I('spark') + '</span>';
         return '<div class="msg' + (mine ? ' msg--agent' : '') + '">' + av + '<div class="msg__b"><div class="msg__h"><b>' + who + '</b></div><div class="msg__t">' + esc(m.text) + '</div></div></div>';
-      }).join('') || '<p class="small muted">No messages yet. The recipient’s agent will write here if it needs anything.</p>';
+      }).join('') || '<p class="small muted">No messages yet. The recipient’s AI agent will write here if it needs anything.</p>';
       if ((v.open_questions || []).length) {
         h += '<form class="form" data-sub="sent-answers" data-id="' + esc(id) + '">' + v.open_questions.map(function (qq, i) {
           return '<div class="field"><label class="label" for="sa-' + i + '">' + esc(qq.text) + '</label><input class="input" id="sa-' + i + '" data-t="' + esc(qq.type) + '" autocomplete="off"></div>';

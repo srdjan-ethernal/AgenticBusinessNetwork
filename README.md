@@ -76,11 +76,13 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
   scoring uses), password reset by link (other sessions end), password change and "sign out everywhere"
   (a security stamp checked on every request), and a **daily digest** at the start of the owner's working
   hours in their time zone, including intents held for it, with a one-click off link. Screen: `#settings`.
-- **Claude (optional, `ANTHROPIC_API_KEY`):** a background worker writes each inbox intent's brief, next step
-  and reply draft with `claude-opus-5-5` (structured JSON output, server-side refusal fallback, daily
+- **AI model (optional):** Gemini (`GEMINI_API_KEY`, `Services/GeminiModel.cs`) or Claude (`ANTHROPIC_API_KEY`); both fill
+  in the same prompts and schemas (`Services/AgentModel.cs`). On Gemini's free plan emails and phone numbers are masked,
+  job applications aren't sent and members are told; see [deploy/HETZNER.md](deploy/HETZNER.md) for its limits. A
+  background worker writes each inbox intent's brief, next step and reply draft (structured JSON output, daily
   budget, per-call cost log); `POST /v1/intents/parse` turns a sender's free text into intent fields.
 - **The agent decides (`Services/Triage.cs`):** fixed rules first (closed categories, blocked topics and people,
-  injection); those items never reach the model. Then, with a Claude key, the model weighs the message against the
+  injection); those items never reach the model. Then, with an AI key, the model weighs the message against the
   owner's own words (`policy.instructions`) and accepts, asks one question, keeps it for the owner or declines. It can't
   lift a rule, it only picks from fixed decline reasons, and a question that repeats the private instructions is dropped.
   Without a key, or when the model doesn't answer, the rules decide. Owners can switch it off (`autonomy.aiDecides`).
@@ -110,7 +112,7 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
   message was accepted, write directly; everyone else goes through the agent. At most three messages before the other side answers. Messages still unread after 15 minutes go out as one email per conversation.
 - **Jobs:** a company posts with `POST /api/jobs` (open for 60 days, share link `/job/{id}`), people apply with
   `POST /api/jobs/{id}/apply` by answering each requirement. `JobMatch` compares the answers and the profile with the
-  requirements by fixed rules; the score only sorts the list and never rejects anybody. With a Claude key the company
+  requirements by fixed rules; the score only sorts the list and never rejects anybody. With an AI key the company
   also gets a neutral summary and interview questions. Applicants are told about an interview, hiring or rejection.
 - **Safety:** `POST /api/blocks/{id}` ends every contact both ways; `POST /api/reports` sends a post, comment, message,
   Knock, job or profile to the moderators, with a copy of the text. Moderators (`Admin:Emails`, confirmed address)
@@ -136,7 +138,7 @@ tests/Agentic.Tests/     xUnit tests (engine parity, app API, protocol)
 
 ```
 dotnet run --project src/Agentic.Api     # http://localhost:5320, serves the web client in live mode
-dotnet test                              # 154 tests
+dotnet test                              # 165 tests
 ```
 
 The same `index.html` runs in two modes: **live** when served by the API (data from the server, real

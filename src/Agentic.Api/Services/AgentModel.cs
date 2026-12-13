@@ -40,6 +40,8 @@ public interface IAgentModel
 {
     bool Enabled { get; }
     string Name { get; }
+    /// <summary>The provider may read what it is sent and learn from it (Gemini's free plan). Shown to members and in the privacy policy.</summary>
+    bool SharesData => false;
     Task<BriefOutput?> Brief(BriefInput input, string memberId, CancellationToken ct);
     Task<ParsedIntent?> Parse(string text, string? memberId, CancellationToken ct);
     Task<ApplicationBrief?> Application(ApplicationInput input, string companyId, CancellationToken ct);
@@ -57,24 +59,15 @@ public sealed class NoAgentModel : IAgentModel
     public Task<AgentVerdict?> Decide(BriefInput input, string instructions, string memberId, CancellationToken ct) => Task.FromResult<AgentVerdict?>(null);
 }
 
-/// <summary>Claude through the official Anthropic SDK: structured JSON output, server-side refusal fallback,
-/// every call priced and logged to <see cref="AiUsage"/>, and a site-wide daily budget.</summary>
-public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory scopes, Catalog catalog, ILogger<ClaudeAgentModel> log) : IAgentModel
+/// <summary>What every provider shares: the instructions, the fields to fill in and how answers are read. A provider only
+/// makes the call. Every call is logged to <see cref="AiUsage"/> with its price, under one daily budget for the site.</summary>
+public abstract class StructuredAgentModel(IConfiguration config, IServiceScopeFactory scopes, Catalog catalog, ILogger log) : IAgentModel
 {
-    private readonly AnthropicClient _client = new() { ApiKey = config["ANTHROPIC_API_KEY"] };
     private readonly decimal _dailyBudget = decimal.TryParse(config["AI_DAILY_BUDGET_USD"], NumberStyles.Number, CultureInfo.InvariantCulture, out var b) ? b : 5m;
 
     public bool Enabled => true;
-    public string Name { get; } = config["ANTHROPIC_MODEL"] is { Length: > 0 } m ? m : "claude-opus-5-5";
-
-    // USD per million tokens (input, output).
-    private static readonly Dictionary<string, (decimal In, decimal Out)> Prices = new()
-    {
-        ["claude-opus-5-5"] = (4m, 20m),
-        ["claude-opus-5"] = (5m, 25m),
-        ["claude-sonnet-5-5"] = (2m, 10m),
-        ["claude-haiku-4-5"] = (1m, 5m),
-    };
+    public abstract string Name { get; }
+    public virtual bool SharesData => false;
 
     private const string BriefSystem = """
         You are the attention agent of one professional on a business network. Strangers reach this person
@@ -213,9 +206,9 @@ public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory
                 value_proposition = new { type = "string", description = "Why it is worth the recipient's time, one sentence; empty if not stated." },
                 requested_action = new { type = "string", @enum = Catalog.Actions },
                 topics = new { type = "array", items = new { type = "string", @enum = catalog.Topics.ToArray() } },
-                stage = new { type = "string", @enum = catalog.Stages.Append("").ToArray(), description = "Empty when not stated." },
+                stage = new { type = "string", @enum = catalog.Stages.Append(NotStated).ToArray() },
                 round_size_usd = new { type = "number", description = "Round or deal size in USD; 0 when not stated." },
-                geo = new { type = "string", @enum = catalog.Geos.Append("").ToArray(), description = "Empty when not stated." },
+                geo = new { type = "string", @enum = catalog.Geos.Append(NotStated).ToArray() },
                 urgency = new { type = "string", @enum = Catalog.Urgencies },
                 fit_evidence = new
                 {
@@ -236,13 +229,16 @@ public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory
         return new ParsedIntent(
             Str("category") ?? "other", Clip(Str("objective"), 400), Clip(Str("value_proposition"), 600), Str("requested_action") ?? "reply",
             j.TryGetProperty("topics", out var t) && t.ValueKind == JsonValueKind.Array ? t.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [],
-            Str("stage") is { Length: > 0 } st ? st : null,
+            Str("stage") is { Length: > 0 } st && st != NotStated ? st : null,
             j.TryGetProperty("round_size_usd", out var r) && r.ValueKind == JsonValueKind.Number && r.GetDouble() > 0 ? r.GetDouble() : null,
-            Str("geo") is { Length: > 0 } g ? g : null, Str("urgency") ?? "normal",
+            Str("geo") is { Length: > 0 } g && g != NotStated ? g : null, Str("urgency") ?? "normal",
             j.TryGetProperty("fit_evidence", out var e) && e.ValueKind == JsonValueKind.Array
                 ? e.EnumerateArray().Select(x => new EvidenceItem(x.GetProperty("type").GetString() ?? "context", Clip(x.GetProperty("value").GetString(), 300))).ToList()
                 : []);
     }
+
+    // An empty string isn't allowed in every provider's enum.
+    private const string NotStated = "not_stated";
 
     private const string ApplicationSystem = """
         You summarise one job application for the people who are hiring. They decide; you do not. Never rate,
@@ -261,7 +257,7 @@ public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory
         Write in the language of the job posting.
         """;
 
-    public async Task<ApplicationBrief?> Application(ApplicationInput i, string companyId, CancellationToken ct)
+    public virtual async Task<ApplicationBrief?> Application(ApplicationInput i, string companyId, CancellationToken ct)
     {
         var user = $"""
             <job>
@@ -307,7 +303,54 @@ public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory
             return null;
         }
 
-        var p = new MessageCreateParams
+        try
+        {
+            var answer = await Send(source, system, user, schema, effort, ct);
+            if (answer is null) return null;
+            db.AiUsage.Add(new AiUsage { Source = source, MemberId = memberId, Model = answer.Model, InputTokens = answer.Input, OutputTokens = answer.Output, CostUsd = answer.CostUsd, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync(ct);
+            if (answer.Text is null) return null;
+            using var doc = JsonDocument.Parse(answer.Text);
+            return doc.RootElement.Clone();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e)
+        {
+            log.LogError(e, "{Model} call for {Source} failed", Name, source);
+            return null;
+        }
+    }
+
+    /// <summary>What came back: the JSON text (null when refused or cut off), and what the call used.</summary>
+    protected sealed record Answer(string Model, string? Text, int Input, int Output, decimal CostUsd);
+
+    /// <summary>Makes the call. Null when nothing was used, for example because a limit was reached.</summary>
+    protected abstract Task<Answer?> Send(string source, string system, string user, Dictionary<string, JsonElement> schema, string effort, CancellationToken ct);
+
+    protected static decimal Price((decimal In, decimal Out) perMillion, int input, int output) => (input * perMillion.In + output * perMillion.Out) / 1_000_000m;
+
+    private static string Clip(string? s, int max) { s = (s ?? "").Trim(); return s.Length > max ? s[..max].TrimEnd() + "…" : s; }
+}
+
+/// <summary>Claude through the official Anthropic SDK: structured JSON output and server-side refusal fallback.</summary>
+public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory scopes, Catalog catalog, ILogger<ClaudeAgentModel> log)
+    : StructuredAgentModel(config, scopes, catalog, log)
+{
+    private readonly AnthropicClient _client = new() { ApiKey = config["ANTHROPIC_API_KEY"] };
+    public override string Name { get; } = config["ANTHROPIC_MODEL"] is { Length: > 0 } m ? m : "claude-opus-5-5";
+
+    // USD per million tokens (input, output).
+    private static readonly Dictionary<string, (decimal In, decimal Out)> Prices = new()
+    {
+        ["claude-opus-5-5"] = (4m, 20m),
+        ["claude-opus-5"] = (5m, 25m),
+        ["claude-sonnet-5-5"] = (2m, 10m),
+        ["claude-haiku-4-5"] = (1m, 5m),
+    };
+
+    protected override async Task<Answer?> Send(string source, string system, string user, Dictionary<string, JsonElement> schema, string effort, CancellationToken ct)
+    {
+        var msg = await _client.Beta.Messages.Create(new MessageCreateParams
         {
             Model = Name,
             MaxTokens = 16000,
@@ -317,37 +360,16 @@ public sealed class ClaudeAgentModel(IConfiguration config, IServiceScopeFactory
             // A policy decline on the requested model is retried server-side on its default fallback.
             Betas = ["server-side-fallback-2026-07-01"],
             Fallbacks = new Default(),
-        };
-        try
+        }, ct);
+
+        int input = (int)msg.Usage.InputTokens, output = (int)msg.Usage.OutputTokens;
+        var cost = Price(Prices.GetValueOrDefault(Name, (4m, 20m)), input, output);
+        var stop = msg.StopReason?.ToString() ?? "";
+        if (stop.Contains("refusal", StringComparison.OrdinalIgnoreCase) || stop.Contains("max_tokens", StringComparison.OrdinalIgnoreCase))
         {
-            var msg = await _client.Beta.Messages.Create(p, ct);
-            var cost = Cost((int)msg.Usage.InputTokens, (int)msg.Usage.OutputTokens);
-            db.AiUsage.Add(new AiUsage { Source = source, MemberId = memberId, Model = Name, InputTokens = (int)msg.Usage.InputTokens, OutputTokens = (int)msg.Usage.OutputTokens, CostUsd = cost, CreatedAt = DateTime.UtcNow });
-            await db.SaveChangesAsync(ct);
-
-            var stop = msg.StopReason?.ToString() ?? "";
-            if (stop.Contains("refusal", StringComparison.OrdinalIgnoreCase) || stop.Contains("max_tokens", StringComparison.OrdinalIgnoreCase))
-            {
-                log.LogWarning("Model stopped with {Stop} for {Source}", stop, source);
-                return null;
-            }
-            var text = string.Concat(msg.Content.Select(c => c.TryPickText(out var t) ? t.Text : ""));
-            using var doc = JsonDocument.Parse(text);
-            return doc.RootElement.Clone();
+            log.LogWarning("Model stopped with {Stop} for {Source}", stop, source);
+            return new Answer(Name, null, input, output, cost);
         }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception e)
-        {
-            log.LogError(e, "Claude call for {Source} failed", source);
-            return null;
-        }
+        return new Answer(Name, string.Concat(msg.Content.Select(c => c.TryPickText(out var t) ? t.Text : "")), input, output, cost);
     }
-
-    private decimal Cost(int input, int output)
-    {
-        var (pin, pout) = Prices.TryGetValue(Name, out var pr) ? pr : (4m, 20m);
-        return input * pin / 1_000_000m + output * pout / 1_000_000m;
-    }
-
-    private static string Clip(string? s, int max) { s = (s ?? "").Trim(); return s.Length > max ? s[..max].TrimEnd() + "…" : s; }
 }

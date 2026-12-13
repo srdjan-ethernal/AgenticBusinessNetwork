@@ -50,7 +50,7 @@ public sealed class OpenApi(Catalog catalog)
         yield return new("post", "/v1/intents/{id}/answers", "Answer the agent's questions", "open", Obj(["answers"], ("answers", List(Obj(["type", "value"], ("type", Str("The question's type")), ("value", Str("The answer", max: 600))), "One per question"))));
         yield return new("get", "/v1/me", "Whose key this is", "send");
         yield return new("get", "/v1/people", "Search people and companies", "send", Query: [("q", "Words to look for"), ("industry", "Exact industry name"), ("limit", "1 to 50")]);
-        yield return new("post", "/v1/messages", "Send a message to anyone. Connections get it at once; otherwise the recipient's agent decides", "send",
+        yield return new("post", "/v1/messages", "Send a message to anyone. Connections get it at once; otherwise the recipient's AI agent reads it first and decides", "send",
             Obj(["to", "text"], ("to", Str("Agent address or member id")), ("text", Str("The message", max: Messaging.MaxText)), ("promotional", Bool("True for marketing"))), Ok: "201");
         yield return new("get", "/v1/messages", "Your conversations", "full");
         yield return new("get", "/v1/messages/{with}", "One conversation, by address or member id", "full", Query: [("before", "Older than this message id"), ("after", "Newer than this message id")]);
@@ -96,7 +96,7 @@ public sealed class OpenApi(Catalog catalog)
         return new JsonObject
         {
             ["openapi"] = "3.1.0",
-            ["info"] = new JsonObject { ["title"] = catalog.BrandName + " API", ["version"] = "1", ["description"] = "Anyone can write to anyone. The recipient's agent decides what gets through." },
+            ["info"] = new JsonObject { ["title"] = catalog.BrandName + " API", ["version"] = "1", ["description"] = "Anyone can write to anyone. The recipient's AI agent reads new messages first and decides what gets through. Answers from an agent carry a notice that says so; show it to the person who is writing." },
             ["servers"] = new JsonArray(new JsonObject { ["url"] = baseUrl.TrimEnd('/') }),
             ["paths"] = paths,
             ["components"] = new JsonObject

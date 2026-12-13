@@ -56,9 +56,14 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<MessageMailWorker>
 builder.Services.AddSingleton<DigestWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DigestWorker>());
 
-// With ANTHROPIC_API_KEY, Claude writes briefs, reads free-text intents and weighs messages against the owner's
-// instructions (Triage). Without it the fixed rules decide alone; they also hold whatever the model says.
-if (builder.Configuration["ANTHROPIC_API_KEY"] is { Length: > 0 }) builder.Services.AddSingleton<IAgentModel, ClaudeAgentModel>();
+// With GEMINI_API_KEY or ANTHROPIC_API_KEY, a model writes briefs, reads free-text intents and weighs messages against
+// the owner's instructions (Triage). Without one the fixed rules decide alone; they also hold whatever the model says.
+if (builder.Configuration["GEMINI_API_KEY"] is { Length: > 0 })
+{
+    builder.Services.AddHttpClient(GeminiAgentModel.HttpName, c => c.Timeout = TimeSpan.FromSeconds(90));
+    builder.Services.AddSingleton<IAgentModel, GeminiAgentModel>();
+}
+else if (builder.Configuration["ANTHROPIC_API_KEY"] is { Length: > 0 }) builder.Services.AddSingleton<IAgentModel, ClaudeAgentModel>();
 else builder.Services.AddSingleton<IAgentModel, NoAgentModel>();
 builder.Services.AddSingleton<BriefWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BriefWorker>());

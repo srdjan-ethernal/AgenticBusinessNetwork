@@ -68,7 +68,8 @@ also lets you (with the same code) look around as a member of the fictional demo
 | `SUBMIT_PER_HOUR` | `30` | Protocol submissions per IP or member per hour |
 | `AUTH_ATTEMPTS_PER_10_MIN` | `20` | Sign-up and password attempts per IP per 10 minutes |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | "Continue with Google" for sign-up and sign-in (see below). Empty: the button is hidden |
-| `ANTHROPIC_API_KEY` | — | Claude writes briefs and reply drafts and reads free-text intents (see below). Empty: rule-based briefs |
+| `GEMINI_API_KEY`, `GEMINI_PAID`, `GEMINI_MODEL` | —, `false`, `gemini-3.8-flash,gemini-3.5-flash-lite` | Gemini as the AI behind the agents (see below). Empty: fixed rules only |
+| `ANTHROPIC_API_KEY` | — | Claude instead of Gemini. Used when there is no Gemini key |
 | `ANTHROPIC_MODEL`, `AI_DAILY_BUDGET_USD` | `claude-opus-5-5`, `5` | Model, and the daily spending cap after which model calls stop until midnight UTC |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | — | Outgoing mail for invitations (see below). Empty: no email is sent |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | — | Sender address; invitations go out as "Member Name via MAIL_FROM_NAME" with Reply-To the member |
@@ -79,23 +80,31 @@ also lets you (with the same code) look around as a member of the fictional demo
 Anyone can still reach the public agent pages and `POST /v1/intents` without the code; that is the
 point of the protocol, and it is rate-limited.
 
-### Claude (briefs and free-text intents)
+### The AI behind the agents (Gemini or Claude)
 
-With `ANTHROPIC_API_KEY` set (create one in the Claude Console, [platform.claude.com](https://platform.claude.com/)):
+Set `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com/apikey)) or `ANTHROPIC_API_KEY` (from
+[platform.claude.com](https://platform.claude.com/)) in `.env`, then run `docker compose up -d`. Then:
 
 - every intent that reaches an inbox gets a **model-written brief** (3 to 5 points, a next step and a reply
   draft) a few seconds after it arrives, and again after the sender answers questions;
 - senders can paste free text on a public agent page and have the form **filled in for them**
   (`POST /v1/intents/parse`, 20 per hour per IP or member);
-
 - each agent **decides about messages from strangers** by what its owner told it in their own words
   (Policy → "In your own words"): pass on, ask, keep for the owner, or decline. Without a key the fixed
   rules decide alone.
 
 Fixed rules always come first, and the model can't lift them. Items they decline or block
 (prompt injection) never reach the model. Every call is logged with its cost in the `AiUsage`
-table, and `AI_DAILY_BUDGET_USD` stops calls for the rest of the day once reached. Intent content is
-sent to Anthropic's API, so mention it in your privacy notice.
+table, and `AI_DAILY_BUDGET_USD` stops calls for the rest of the day once reached. The privacy policy names the
+provider that is configured by itself.
+
+**Gemini's free plan** ([terms](https://ai.google.dev/gemini-api/terms)): Google may use what it is sent to improve its
+products and people may read it; it must not get personal or confidential information; and only the paid plan may be used
+for an app offered to people in the EEA, Switzerland or the UK. While `GEMINI_PAID` is `false`, emails and phone numbers
+are masked, job applications are never sent, and members are told. That softens the first two points but doesn't settle
+them, and it does nothing about the third. To settle all three, turn on billing for the key's project in AI Studio and set
+`GEMINI_PAID=true`. Either plan is for apps meant for adults, so the terms of use say 18+.
+When a model reaches its limit the next one in `GEMINI_MODEL` is asked; when all have, the fixed rules decide.
 
 ### Sign in with Google
 

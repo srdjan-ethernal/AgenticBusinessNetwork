@@ -28,7 +28,7 @@ public static class AppApi
         var signup = app.Configuration.GetValue("Auth:Signup", true);
         var api = app.MapGroup("/api");
 
-        api.MapGet("/health", (IAgentModel ai, IEmailSender mail) => Results.Ok(new { ok = true, mode = "live", devLogin, signup, google = GoogleAuthApi.Configured(app.Configuration),  ai = ai.Enabled, email = mail.Delivers, accessCodeRequired = accessCode.Length > 0, version = "0.3" }));
+        api.MapGet("/health", (IAgentModel ai, IEmailSender mail) => Results.Ok(new { ok = true, mode = "live", devLogin, signup, google = GoogleAuthApi.Configured(app.Configuration), ai = ai.Enabled, aiShares = ai.SharesData, email = mail.Delivers, accessCodeRequired = accessCode.Length > 0, version = "0.3" }));
 
         // ---------- real accounts ----------
 

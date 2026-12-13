@@ -30,7 +30,7 @@
     ex = ex || { cat: 'purchase', action: 'reply', obj: '', val: '', tags: [], stage: 'Pre-seed', amt: '', geo: '', urg: 'normal', ev: [] };
     const me = A.P(A.me);
     return '<form class="card pad-24 form" data-sub="intent" id="intent-form" novalidate>' +
-      '<div class="stack-4"><h2 class="t20">Knock on ' + esc(f) + '’s door</h2><p class="small muted">A knock is a structured Business Intent: it gets a faster, fairer answer than free text. ' + esc(f) + '’s agent may ask follow-up questions, and every decline comes with a reason.</p></div>' +
+      '<div class="stack-4"><h2 class="t20">Knock on ' + esc(f) + '’s door</h2><p class="small muted">A knock is a structured Business Intent: it gets a faster, fairer answer than free text. ' + esc(f) + '’s AI agent, not ' + esc(f) + ' in person, reads it first. It may ask follow-up questions, and every decline comes with a reason.</p></div>' +
       (A.live && A.Live.ai ? '<div class="aibox"><label class="label" for="f-free">Write it your way</label><textarea class="textarea" id="f-free" rows="4" maxlength="8000" placeholder="Paste the email or LinkedIn message you would have sent…">' + esc(ex.free || '') + '</textarea>' +
         '<div class="row wrap" style="gap:10px"><button type="button" class="btn btn--secondary btn--sm" data-act="f-parse">' + I('spark', 'ico-16') + 'Fill the form from my text</button><span class="small muted">Your agent reads it and fills in the fields below. Check them before you send.</span></div></div>' : '') +
       (mode === 'public'
@@ -110,7 +110,7 @@
   const LIVE_OUTCOME = {
     delivered: ['Delivered to {f}', 'It reaches {f} as a short brief with your evidence attached.', 'good', 'high', 'Delivered'],
     queued_for_digest: ['Queued for {f}’s digest', 'Promising, so it will be in the next digest. You’ll get an answer either way.', 'warn', 'medium', 'In the digest'],
-    qualifying: ['{f}’s agent has questions', 'Answer them and the agent re-scores your intent.', 'warn', 'medium', 'Questions'],
+    qualifying: ['{f}’s AI agent has questions', 'Answer them and the agent re-scores your intent.', 'warn', 'medium', 'Questions'],
     declined: ['Declined with a reason', 'The recipient’s policy declined this intent.', '', 'low', 'Declined'],
     rejected: ['Not delivered', 'The intent was stopped before it reached anyone.', 'bad', 'blocked', 'Not delivered'],
     accepted: ['Accepted', '{f} replied.', 'good', 'high', 'Accepted'],
@@ -122,8 +122,8 @@
     const v = st.view, p = A.P(st.to), f = first(p);
     const o = LIVE_OUTCOME[v.status] || LIVE_OUTCOME.queued_for_digest;
     const open = v.open_questions || [];
-    const title = open.length ? f + '’s agent has ' + open.length + ' question' + (open.length > 1 ? 's' : '') : o[0].replace('{f}', f);
-    const steps = [['Received', 'Stored and screened by ' + f + '’s agent', true]];
+    const title = open.length ? f + '’s AI agent has ' + open.length + ' question' + (open.length > 1 ? 's' : '') : o[0].replace('{f}', f);
+    const steps = [['Received', 'Stored and screened by ' + f + '’s AI agent', true]];
     if (st.asked) steps.push(['Qualified', open.length ? 'Waiting for your answers' : 'You answered ' + st.answered + ' question' + (st.answered === 1 ? '' : 's'), !open.length]);
     let h = '<div class="card pad-24 stack-16" id="intent-result"><div class="row between wrap"><h2 class="t20">' + esc(title) + '</h2><span class="lane lane--' + o[3] + '">' + esc(o[4]) + '</span></div>' +
       '<div class="steps">' + steps.map(function (s, i) { return '<div class="step ' + (s[2] ? 'is-done' : 'is-now') + '"><span class="step__dot">' + (s[2] ? I('check') : i + 1) + '</span><div><div class="b">' + s[0] + '</div><div class="small muted">' + esc(s[1]) + '</div></div></div>'; }).join('') +
@@ -151,7 +151,7 @@
       declined: ['Declined with a reason', r.why, ''],
       blocked: ['Not delivered', r.why, 'bad'],
     }[r.lane];
-    let h = '<div class="card pad-24 stack-16" id="intent-result"><div class="row between wrap"><h2 class="t20">' + (st.phase === 'questions' ? esc(f) + '’s agent has ' + st.r0.questions.length + ' question' + (st.r0.questions.length > 1 ? 's' : '') : esc(outcome[0])) + '</h2>' + A.ui.lane(r.lane) + '</div>' +
+    let h = '<div class="card pad-24 stack-16" id="intent-result"><div class="row between wrap"><h2 class="t20">' + (st.phase === 'questions' ? esc(f) + '’s AI agent has ' + st.r0.questions.length + ' question' + (st.r0.questions.length > 1 ? 's' : '') : esc(outcome[0])) + '</h2>' + A.ui.lane(r.lane) + '</div>' +
       '<div class="steps">' + steps.map(function (s, i) { return '<div class="step ' + (s[2] ? 'is-done' : 'is-now') + '"><span class="step__dot">' + (s[2] ? I('check') : i + 1) + '</span><div><div class="b">' + s[0] + '</div><div class="small muted">' + esc(s[1]) + '</div></div></div>'; }).join('') +
       (st.phase === 'questions' ? '' : '<div class="step is-done"><span class="step__dot">' + I('check') + '</span><div><div class="b">' + esc(outcome[0]) + '</div><div class="small muted">' + esc(outcome[1]) + '</div></div></div>') + '</div>';
     if (st.phase === 'questions') {
@@ -168,7 +168,7 @@
   function page(to, mode) {
     const p = A.P(to), f = first(p), addr = A.addrOf(to), isMe = to === A.me && A.S.signedIn;
     const top = '<div class="card card--clip"><div class="cover" style="height:88px;' + A.coverStyle(p.cover || p.c) + '"></div><div class="pad-24 stack-12" style="padding-top:0">' +
-      '<div class="endpoint-hero"><div style="margin-top:-36px">' + A.avatar(p, 88, 'av--ring') + '</div><div class="grow" style="padding-top:12px"><h1 class="t20">You’re reaching ' + esc(f) + '’s agent</h1><div class="small muted">' + esc(p.name) + ' · ' + esc(p.headline) + '</div></div></div>' +
+      '<div class="endpoint-hero"><div style="margin-top:-36px">' + A.avatar(p, 88, 'av--ring') + '</div><div class="grow" style="padding-top:12px"><h1 class="t20">You’re reaching ' + esc(f) + '’s AI agent</h1><div class="small muted">' + esc(p.name) + ' · ' + esc(p.headline) + '</div></div></div>' +
       '<div class="row wrap"><span class="live">Agent active</span><span class="small mono muted">' + esc(addr) + '</span><span class="small muted">No account needed</span></div>' +
       (isMe ? '<div class="note">' + I('eye') + '<div class="small">This is what senders see when they open your agent address. Try sending yourself an intent: the result uses your live policy.</div></div>' : '') +
       '</div></div>';

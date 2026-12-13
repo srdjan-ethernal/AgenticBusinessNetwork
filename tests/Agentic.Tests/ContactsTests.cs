@@ -43,7 +43,7 @@ public sealed class MailFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        ApiFactory.Release(_dbPath);
         foreach (var f in new[] { _dbPath, _dbPath + "-shm", _dbPath + "-wal" })
             if (File.Exists(f)) File.Delete(f);
     }

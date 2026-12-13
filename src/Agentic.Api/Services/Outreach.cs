@@ -12,7 +12,7 @@ public sealed class Outreach(AgentCore core, Protocol protocol, Messaging messag
 {
     private AgenticDb Db => core.Db;
 
-    public sealed record Sent(string Status, long? MessageId, string? IntentId, string? Reason, string? Question);
+    public sealed record Sent(string Status, long? MessageId, string? IntentId, string? Reason, string? Question, string? Notice = null);
 
     private Task<Intent?> Latest(string from, string to) =>
         Db.Intents.Where(i => i.SenderId == from && i.RecipientId == to && i.ViaMessage).OrderByDescending(i => i.ReceivedAt).FirstOrDefaultAsync();
@@ -61,7 +61,7 @@ public sealed class Outreach(AgentCore core, Protocol protocol, Messaging messag
         }
     }
 
-    private static Sent Shape(SenderView v) => new(v.Status == "accepted" ? "delivered" : v.Status, null, v.IntentId, v.DeclineReason, v.OpenQuestions.FirstOrDefault()?.Text);
+    private static Sent Shape(SenderView v) => new(v.Status == "accepted" ? "delivered" : v.Status, null, v.IntentId, v.DeclineReason, v.OpenQuestions.FirstOrDefault()?.Text, v.Notice);
 
     /// <summary>The conversation, plus what is still with the agent: mine (with its questions) or theirs (waiting for me).</summary>
     public async Task<JsonObject?> Thread(string meId, string otherId, long? before, long? after)
@@ -73,7 +73,7 @@ public sealed class Outreach(AgentCore core, Protocol protocol, Messaging messag
             var view = await protocol.View(mine, null);
             o["agent"] = System.Text.Json.JsonSerializer.SerializeToNode(new
             {
-                id = mine.Id, status = view.Status, text = mine.Text, at = mine.ReceivedAt,
+                id = mine.Id, status = view.Status, notice = view.Notice, text = mine.Text, at = mine.ReceivedAt,
                 asks = view.OpenQuestions.Count > 0,
                 turns = view.Messages.Select(m => new { mine = m.From == "sender", kind = m.Kind, text = m.Text, at = m.At }),
             }, Json.Web);

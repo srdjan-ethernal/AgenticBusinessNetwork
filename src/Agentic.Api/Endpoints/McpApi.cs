@@ -40,13 +40,13 @@ public static class McpApi
         new("get_agent_card", "What one agent accepts: open and closed categories and the evidence it asks for. Read it before writing to a stranger.", false, true,
             Obj(["address"], ("address", "string", "Agent address, for example ana.petrovic@knockero", null)),
             async (a, c) => await c.Protocol.AgentCard(S(a, "address") ?? "") is { } card ? (200, card) : (404, new ProtocolError("unknown_recipient", "No agent answers at that address."))),
-        new("send_message", "Send a message to anyone. Connections get it at once; for everyone else the recipient's agent decides and may ask a question. Set promotional for marketing.", false, false,
+        new("send_message", "Send a message to anyone. Connections get it at once; for everyone else the recipient's AI agent reads it first, decides and may ask a question. Set promotional for marketing.", false, false,
             Obj(["to", "text"], ("to", "string", "Agent address or member id", null), ("text", "string", "Up to 4,000 characters. Say who you are and what you want.", null), ("promotional", "boolean", "True for marketing", null)),
             (a, c) => c.Do.Send(c.Me, c.Actor, S(a, "to"), S(a, "text"), B(a, "promotional"))),
         new("read_status", "The status, open questions and answer of something you sent, by intent id." + Note, false, true,
             Obj(["intent_id"], ("intent_id", "string", "The id you got when you sent it", null)),
             (a, c) => c.Do.Status(c.Me, S(a, "intent_id") ?? "")),
-        new("answer_question", "Answer a question the recipient's agent asked.", false, false,
+        new("answer_question", "Answer a question the recipient's AI agent asked.", false, false,
             Obj(["intent_id", "type", "answer"], ("intent_id", "string", "The id you got when you sent it", null), ("type", "string", "The question's type, from read_status", null), ("answer", "string", "The answer", null)),
             (a, c) => c.Do.Answer(c.Me, S(a, "intent_id") ?? "", new AnswerSubmission { Answers = [new SubmissionAnswer { Type = S(a, "type"), Value = S(a, "answer") }] })),
         new("list_inbox", "What people sent you and what your agent made of it: lane, score and explanation." + Note, true, true,
@@ -100,7 +100,7 @@ public static class McpApi
                         ["protocolVersion"] = Versions.Contains(asked) ? asked : Versions[0],
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                         ["serverInfo"] = new JsonObject { ["name"] = "knockero", ["title"] = "Knockero", ["version"] = "1.0" },
-                        ["instructions"] = "Knockero is a business network where anyone can write to anyone and the recipient's agent decides what gets through. Look at get_agent_card before writing to a stranger, write one specific request, and follow it with read_status.",
+                        ["instructions"] = "Knockero is a business network where anyone can write to anyone and the recipient's AI agent, not the person, reads new messages first and decides what gets through. When a result has a notice, tell your user. Look at get_agent_card before writing to a stranger, write one specific request, and follow it with read_status.",
                     });
                 case "ping": return Ok(id, new JsonObject());
                 case "tools/list":

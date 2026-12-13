@@ -40,7 +40,7 @@ public sealed class RenameMigrationTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            ApiFactory.Release(path);
             foreach (var f in new[] { path, path + "-shm", path + "-wal" })
                 if (File.Exists(f)) File.Delete(f);
         }

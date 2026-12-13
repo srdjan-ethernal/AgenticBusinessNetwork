@@ -98,7 +98,15 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
     private async Task Accept(Intent it, PolicyDocument pol)
     {
         if (!it.ViaMessage || !pol.Autonomy.AutoAccept) return;
-        if (await messaging.Deliver(it)) { it.Status = "delivered"; it.StatusDetail = "Passed on to your messages."; }
+        // In one step: delivering saves along the way, and nobody should see the message decided but not delivered.
+        await using var tx = Db.Database.CurrentTransaction is null ? await Db.Database.BeginTransactionAsync() : null;
+        if (await messaging.Deliver(it))
+        {
+            it.Status = "delivered";
+            it.StatusDetail = "Passed on to your messages.";
+            await Db.SaveChangesAsync();
+        }
+        if (tx is not null) await tx.CommitAsync();
     }
 
     private void Decline(Intent it, string why, string reason, bool answered)

@@ -20,7 +20,7 @@
   };
 
   // What the list says about a message that is still with somebody's agent.
-  const WITH_AGENT = { in_review: 'Their agent is reading it', qualifying: 'Their agent has a question', queued_for_digest: 'Waiting for them', declined: 'Declined', closed: 'Closed', rejected: 'Not delivered' };
+  const WITH_AGENT = { in_review: 'Their AI agent is reading it', qualifying: 'Their AI agent has a question', queued_for_digest: 'Waiting for them', declined: 'Declined', closed: 'Closed', rejected: 'Not delivered' };
 
   function date(iso) { const s = String(iso); return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z'); }
   function stamp(iso) {
@@ -48,7 +48,7 @@
   }
   function convHtml() {
     if (!list.length && requests().length) return '';
-    if (!list.length) return '<p class="pad muted small">No conversations yet. Open anyone’s profile and choose “Message”. If you don’t know each other, their agent reads it first.</p>';
+    if (!list.length) return '<p class="pad muted small">No conversations yet. Open anyone’s profile and choose “Message”. If you don’t know each other, their AI agent reads it first.</p>';
     return list.map(function (c) {
       const on = cur && cur.id === c.with.id;
       return '<a class="dm-item' + (on ? ' is-sel' : '') + (c.unread ? ' is-unread' : '') + '" href="#messages.' + esc(c.with.id) + '"' + (on ? ' aria-current="true"' : '') + '>' + A.avatar(c.with, 44) +
@@ -82,7 +82,7 @@
   }
   /** My message while it is with their agent: what I wrote, what the agent asked, and where it stands. */
   function agentHtml(a, w) {
-    const n = esc(nick(w)), agent = nick(w) + '’s agent';
+    const n = esc(nick(w)), agent = nick(w) + '’s AI agent';
     const note = {
       in_review: I('clock', 'ico-16') + '<span>' + esc(agent) + ' is reading your message.</span>',
       queued_for_digest: I('clock', 'ico-16') + '<span>' + esc(agent) + ' kept your message for ' + n + ' to decide. The answer will appear here.</span>',
@@ -90,7 +90,7 @@
       declined: I('info', 'ico-16') + '<span>' + n + ' didn’t get this message. You can write again if something changes.</span>',
       rejected: I('warn', 'ico-16') + '<span>This message was not delivered.</span>',
     }[a.status] || '';
-    return bubble(true, a.text, a.at) + a.turns.map(function (t) { return bubble(t.mine, t.text, t.at, t.mine ? '' : agent); }).join('') +
+    return bubble(true, a.text, a.at) + '<div class="dm-note small">' + I('spark', 'ico-16') + '<span>' + esc(a.notice || agent + ' answers here until ' + nick(w) + ' does.') + '</span></div>' + a.turns.map(function (t) { return bubble(t.mine, t.text, t.at, t.mine ? '' : agent); }).join('') +
       (note ? '<div class="dm-note small">' + note + '</div>' : '');
   }
   /** Something they sent that waits for my decision. Writing back accepts it. */
@@ -125,7 +125,7 @@
       (cur.more ? '<button class="btn btn--tertiary btn--sm" data-act="dm-older" style="align-self:center">Show earlier messages</button>' : '') + knock +
       (cur.messages.length ? bubbles() : '') + (cur.agent ? agentHtml(cur.agent, w) : '') + (cur.request ? requestHtml(cur.request, w) : '') +
       (cur.messages.length || cur.agent || cur.request || !cur.canSend ? '' : cur.viaAgent
-        ? '<div class="dm-intro">' + I('spark') + '<b>' + esc(nick(w)) + '’s agent reads this first</b><p class="small muted">You aren’t connected yet. Say who you are and what you want: the agent passes it on, asks you something, or tells you why not.</p><a class="link small" href="#a.' + esc(w.id) + '">What ' + esc(nick(w)) + '’s agent accepts</a></div>'
+        ? '<div class="dm-intro">' + I('spark') + '<b>' + esc(nick(w)) + '’s AI agent reads this first</b><p class="small muted">You aren’t connected yet, so an AI answers here before ' + esc(nick(w)) + ' does. Say who you are and what you want: the agent passes it on, asks you something, or tells you why not.' + (A.Live.aiShares ? ' It uses Google’s free AI plan, so leave out anything confidential.' : '') + '</p><a class="link small" href="#a.' + esc(w.id) + '">What ' + esc(nick(w)) + '’s agent accepts</a></div>'
         : '<p class="small muted" style="margin:auto;text-align:center">Say hello to ' + esc(nick(w)) + '.</p>') + '</div>';
     const asks = cur.agent && cur.agent.asks;
     const fresh = cur.viaAgent && !cur.request && !asks && (!cur.agent || cur.agent.status === 'declined');
