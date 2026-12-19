@@ -62,13 +62,13 @@ public sealed class Digests(AgentCore core, EmailOptions email, IConfiguration c
         needYou = needYou.Concat(held.Where(h => needYou.All(n => n.Id != h.Id))).Take(8).ToList();
 
         var summary = intents.Count == 0
-            ? (held.Count > 0 ? "Nothing new arrived, but you asked your agent to bring these back today." : "Nothing new arrived since your last digest.")
-            : $"Your agent screened {intents.Count} new {(intents.Count == 1 ? "intent" : "intents")}: {N(Lanes.High)} HIGH, {N(Lanes.Medium)} MEDIUM, {N(Lanes.Low)} LOW"
-              + (N(Lanes.Declined) + N(Lanes.Blocked) > 0 ? $", and it declined or blocked {N(Lanes.Declined) + N(Lanes.Blocked)} for you." : ".");
+            ? (held.Count > 0 ? "Nothing new arrived, but you asked your AI assistant to bring these back today." : "Nothing new arrived since your last summary.")
+            : $"Your AI assistant sorted {intents.Count} new {(intents.Count == 1 ? "message" : "messages")}: {N(Lanes.High) + N(Lanes.Medium)} in Focused, {N(Lanes.Low) + N(Lanes.Declined)} in Other"
+              + (N(Lanes.Blocked) > 0 ? $" and {N(Lanes.Blocked)} in Spam." : ".");
 
-        // Weak matches the agent may not decline on its own.
+        // What landed in Other without an answer: the owner decides.
         var weak = intents.Count(i => i.EffectiveLane == Lanes.Low && i.Status == null);
-        if (weak > 0) summary += $" {weak} weak {(weak == 1 ? "match waits" : "matches wait")} in the inbox for you to decide.";
+        if (weak > 0) summary += $" {weak} in Other {(weak == 1 ? "waits" : "wait")} for you to decide.";
 
         var text = new StringBuilder();
         string H(string s) => WebUtility.HtmlEncode(s);
@@ -81,19 +81,19 @@ public sealed class Digests(AgentCore core, EmailOptions email, IConfiguration c
             {
                 var line = Briefs.Read(it)?.Bullets.FirstOrDefault() ?? it.Objective;
                 var url = baseUrl + "/#inbox." + it.Id;
-                var lane = it.Status == "held" ? "HELD" : it.EffectiveLane.ToUpperInvariant();
-                text.Append("- [").Append(lane).Append(' ').Append(it.Score).Append("] ").Append(it.SenderName).Append(": ").Append(line).Append("\n  ").Append(url).Append('\n');
+                var lane = it.Status == "held" ? "BACK TODAY" : it.EffectiveLane == Lanes.High ? "IMPORTANT" : "FOCUSED";
+                text.Append("- [").Append(lane).Append("] ").Append(it.SenderName).Append(": ").Append(line).Append("\n  ").Append(url).Append('\n');
                 html.Append("<div style=\"border:1px solid #dfe5e2;border-radius:10px;padding:12px 14px;margin:0 0 8px\">")
-                    .Append("<div style=\"font-size:12px;font-weight:600;color:").Append(it.EffectiveLane == Lanes.High ? "#0d7a69" : "#a15c07").Append("\">").Append(lane).Append(" · ").Append(it.Score).Append("</div>")
+                    .Append("<div style=\"font-size:12px;font-weight:600;color:").Append(it.EffectiveLane == Lanes.High ? "#0d7a69" : "#a15c07").Append("\">").Append(lane).Append("</div>")
                     .Append("<div style=\"font-size:15px;font-weight:600;margin:2px 0\">").Append(H(it.SenderName)).Append(it.SenderOrg is null ? "" : " <span style=\"font-weight:400;color:#65746e\">(" + H(it.SenderOrg) + ")</span>").Append("</div>")
                     .Append("<div style=\"font-size:14px;line-height:1.45;color:#3b4a44\">").Append(H(line)).Append("</div>")
-                    .Append("<a href=\"").Append(H(url)).Append("\" style=\"font-size:13px;color:#0d7a69\">Open in the inbox</a></div>");
+                    .Append("<a href=\"").Append(H(url)).Append("\" style=\"font-size:13px;color:#0d7a69\">Open</a></div>");
             }
         }
         var brand = core.Catalog.BrandName;
         var mail = Mail.Compose("digest", m, email,
-            needYou.Count > 0 ? $"{needYou.Count} {(needYou.Count == 1 ? "intent needs" : "intents need")} you today" : "Your agent’s daily digest",
-            (force ? "Hi " : "Good morning ") + m.Name.Split(' ')[0] + ",", [summary], ("Open the Agent Inbox", baseUrl + "/#inbox"),
+            needYou.Count > 0 ? $"{needYou.Count} {(needYou.Count == 1 ? "message needs" : "messages need")} you today" : "Your daily summary of new messages",
+            (force ? "Hi " : "Good morning ") + m.Name.Split(' ')[0] + ",", [summary], ("Open Messaging", baseUrl + "/#messages"),
             "You get this once a day, at the start of your working hours, when something new arrived.",
             htmlBody: html.Length > 0 ? html.ToString() : null, textBody: text.Length > 0 ? text.ToString().TrimEnd() : null,
             unsubscribeUrl: baseUrl + "/#digest-off." + m.DigestToken);

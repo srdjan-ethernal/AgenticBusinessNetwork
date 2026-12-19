@@ -39,7 +39,7 @@
     return '<div class="page"><div class="scaffold scaffold--lm">' + rail + '<div class="main">' +
       '<section class="card pad row wrap ct-promo"><span class="ct-promo__ic">' + I('users') + '</span><div class="grow stack-4"><b>Bring your LinkedIn network</b><span class="small muted">Import your connections from LinkedIn’s data export and invite them. Your agent then knows who you already work with.</span></div><a class="btn btn--primary btn--sm" href="#contacts">Import connections</a></section>' +
       '<section class="card" id="net-invites" hidden></section>' +
-      '<section class="card"><div class="pad" style="padding-bottom:12px"><h2 class="card__h">People on Knockero (' + ids.length + ')</h2><div class="small muted">You can write to anyone here. Their agent decides what reaches them.</div></div>' + people + '</section>' +
+      '<section class="card"><div class="pad" style="padding-bottom:12px"><h2 class="card__h">People on Knockero (' + ids.length + ')</h2><div class="small muted">You can message anyone here. Their AI assistant sorts what arrives.</div></div>' + people + '</section>' +
       '</div></div></div>';
   }
 
@@ -86,12 +86,12 @@
       const pill = function (k, l) { return '<button class="pill' + (nFilter === k ? ' is-on' : '') + '" data-act="n-filter" data-k="' + k + '">' + l + '</button>'; };
       return '<div class="page"><div class="scaffold">' +
         '<aside class="rail hide-md"><div class="card pad stack-12"><div class="b">Manage your notifications</div><a class="link small" href="#policy.autonomy">View settings</a></div></aside>' +
-        '<div class="main"><div class="card"><div class="pad row between wrap"><div class="pills">' + pill('all', 'All') + pill('agent', 'Agent actions') + pill('high', 'HIGH and VIP') + pill('mentions', 'Mentions') + '</div><button class="btn btn--tertiary btn--sm" data-act="n-readall">Mark all as read</button></div>' +
+        '<div class="main"><div class="card"><div class="pad row between wrap"><div class="pills">' + pill('all', 'All') + pill('agent', 'Your assistant') + pill('high', 'Important and VIP') + pill('mentions', 'Mentions') + '</div><button class="btn btn--tertiary btn--sm" data-act="n-readall">Mark all as read</button></div>' +
           (list.length ? list.map(function (n) {
             const unread = n.unread && !A.S.readN[n.id];
             return '<div class="notif' + (unread ? ' is-unread' : '') + '">' + notifIcon(n) + '<div class="grow"><button class="notif__t" data-act="n-open" data-id="' + n.id + '" style="text-align:left">' + n.text + '</button></div><div class="stack-4" style="align-items:flex-end"><span class="small muted">' + E.ago(n.ago) + '</span>' + (unread ? '<span class="sr">Unread</span><span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:block" aria-hidden="true"></span>' : '') + '</div></div>';
           }).join('') : '<p class="pad muted">Nothing here yet.</p>') + '</div></div>' +
-        '<aside class="rail rail--right"><div class="card pad stack-12"><h2 class="card__h">Your agent this week</h2><div class="digest__grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0"><div class="kpi"><b>' + A.stats.triaged + '</b><span>Screened</span></div><div class="kpi"><b>' + A.stats.reached + '</b><span>Reached you</span></div><div class="kpi"><b class="lc-high">' + c.high + '</b><span>HIGH now</span></div><div class="kpi"><b>' + A.stats.saved + ' h</b><span>Saved</span></div></div><a class="btn btn--secondary btn--sm" href="#inbox" style="align-self:flex-start">Open Agent Inbox</a></div><div class="sticky">' + A.ui.appFooter() + '</div></aside>' +
+        '<aside class="rail rail--right"><div class="card pad stack-12"><h2 class="card__h">Your AI assistant this week</h2><div class="digest__grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0"><div class="kpi"><b>' + A.stats.triaged + '</b><span>Sorted</span></div><div class="kpi"><b>' + A.stats.reached + '</b><span>In Focused</span></div><div class="kpi"><b class="lc-high">' + c.high + '</b><span>Important now</span></div><div class="kpi"><b>' + A.stats.saved + ' h</b><span>Saved</span></div></div><a class="btn btn--secondary btn--sm" href="#inbox" style="align-self:flex-start">Open Messaging</a></div><div class="sticky">' + A.ui.appFooter() + '</div></aside>' +
         '</div></div>';
     },
   });

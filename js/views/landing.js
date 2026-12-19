@@ -55,24 +55,24 @@
       return '<g transform="translate(8 ' + y + ')"><rect class="a-card" width="132" height="48" rx="8"/><circle cx="24" cy="24" r="12" fill="' + cols[i] + '"/><rect class="a-soft" x="44" y="14" width="74" height="8" rx="4"/><rect class="a-soft" x="44" y="28" width="50" height="7" rx="3.5"/></g>';
     }).join('');
     const flows = ys.map(function (y) { const cy = y + 24; return '<path class="a-flow" stroke-width="2" d="M140 ' + cy + ' C 185 ' + cy + ', 185 210, 224 210"/>'; }).join('');
-    return '<svg class="art" viewBox="0 0 592 390" role="img" aria-label="Inbound requests flow into your agent, which routes them into HIGH, MEDIUM and LOW lanes. Only HIGH reaches you.">' +
-      '<text x="74" y="18" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">214 inbound this week</text>' +
+    return '<svg class="art" viewBox="0 0 592 390" role="img" aria-label="Every message arrives. Your AI assistant sorts it into Focused, Other and Spam.">' +
+      '<text x="74" y="18" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">214 messages this week</text>' +
       flows + cards +
       '<circle class="a-accent pulse" cx="268" cy="210" r="60" opacity=".3"/><circle class="a-accent" cx="268" cy="210" r="44"/>' +
       '<g transform="translate(244 186) scale(2)" style="color:var(--on-accent)">' + A.glyph.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '</g>' +
-      '<text x="268" y="284" text-anchor="middle" class="a-fg" font-size="13" font-weight="600">Your agent</text><text x="268" y="301" text-anchor="middle" class="a-fg2" font-size="11">applies your policy</text>' +
+      '<text x="268" y="284" text-anchor="middle" class="a-fg" font-size="13" font-weight="600">Your AI assistant</text><text x="268" y="301" text-anchor="middle" class="a-fg2" font-size="11">sorts, never deletes</text>' +
       '<path class="a-flow" stroke-width="2" d="M306 190 C 340 150, 345 96, 380 96"/><path class="a-flow" stroke-width="2" d="M312 210 H 380"/><path class="a-flow" stroke-width="2" d="M306 230 C 340 270, 345 324, 380 324"/>' +
-      '<rect class="a-high-bg" x="380" y="82" width="64" height="28" rx="14"/><text x="412" y="100.5" text-anchor="middle" class="a-high" font-size="12" font-weight="700">HIGH</text>' +
-      '<rect class="a-med-bg" x="380" y="196" width="82" height="28" rx="14"/><text x="421" y="214.5" text-anchor="middle" class="a-med" font-size="12" font-weight="700">MEDIUM</text>' +
-      '<rect class="a-low-bg" x="380" y="310" width="56" height="28" rx="14"/><text x="408" y="328.5" text-anchor="middle" class="a-low" font-size="12" font-weight="700">LOW</text>' +
-      '<path class="a-flow" stroke-width="2" d="M444 96 H 468M462 210 H 472M436 324 H 480"/>' +
+      '<rect class="a-high-bg" x="380" y="82" width="78" height="28" rx="14"/><text x="419" y="100.5" text-anchor="middle" class="a-high" font-size="12" font-weight="700">Focused</text>' +
+      '<rect class="a-med-bg" x="380" y="196" width="62" height="28" rx="14"/><text x="411" y="214.5" text-anchor="middle" class="a-med" font-size="12" font-weight="700">Other</text>' +
+      '<rect class="a-low-bg" x="380" y="310" width="58" height="28" rx="14"/><text x="409" y="328.5" text-anchor="middle" class="a-low" font-size="12" font-weight="700">Spam</text>' +
+      '<path class="a-flow" stroke-width="2" d="M458 96 H 468M442 210 H 472M438 324 H 480"/>' +
       '<circle class="a-skin" cx="510" cy="64" r="15"/><path class="a-hair" d="M495 63c0-9 6.7-16 15-16s15 7 15 16c-4-5-9-7-15-7s-11 2-15 7z"/><path class="a-shirt" d="M484 124c0-16 11.6-28 26-28s26 12 26 28v8h-52z"/>' +
       '<rect class="a-fg3" x="478" y="104" width="64" height="40" rx="4"/><circle class="a-card" cx="510" cy="124" r="5"/><rect class="a-fg2" x="468" y="144" width="84" height="6" rx="3"/>' +
-      '<text x="510" y="172" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">Brief to you</text>' +
+      '<text x="510" y="172" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">You read it first</text>' +
       '<rect class="a-card" x="472" y="188" width="76" height="40" rx="12"/><path class="a-card" d="M488 227 l-6 11 15-11z"/><text x="510" y="215" text-anchor="middle" class="a-med" font-size="18" font-weight="700">?</text>' +
-      '<text x="510" y="256" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">Agent asks</text>' +
+      '<text x="510" y="256" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">Read when you like</text>' +
       '<rect class="a-low" x="480" y="302" width="60" height="12" rx="3"/><rect class="a-low-bg" x="484" y="314" width="52" height="34" rx="3"/><rect class="a-low" x="500" y="323" width="20" height="4" rx="2"/>' +
-      '<text x="510" y="368" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">Declined with a reason</text>' +
+      '<text x="510" y="368" text-anchor="middle" class="a-fg2" font-size="12" font-weight="600">Kept, never deleted</text>' +
       '</svg>';
   }
 
@@ -92,7 +92,7 @@
     const ta = document.getElementById('demo-text'), ver = document.getElementById('demo-ver'), out = document.getElementById('demo-out');
     if (!ta || !out) return;
     const parsed = A.Engine.parseText(ta.value, { verified: ver && ver.checked, name: 'Sender' });
-    if (!ta.value.trim()) { out.innerHTML = '<p class="muted">Paste or type a message to see how the agent routes it.</p>'; return; }
+    if (!ta.value.trim()) { out.innerHTML = '<p class="muted">Paste or type a message to see where it lands.</p>'; return; }
     const r = A.Engine.evaluate(parsed.intent, tryPolicy(), parsed.sender);
     out.innerHTML = A.ui.triage(r, { open: true });
   }
@@ -105,12 +105,12 @@
       const sample = SAMPLES[0];
       return '' +
         '<section class="lo-wrap lo-hero">' +
-          '<div><div class="eyebrow eyebrow--accent">The business network with an agent for everyone</div>' +
-          '<h1>Show what you offer. <em>Find what you need.</em></h1>' +
-          '<p class="lo-hero__sub">Present your business, then find customers, suppliers, partners, jobs and experts. Anyone can write to anyone. Every member has an AI agent that reads it first and decides what gets through.</p>' +
-          '<div class="lo-cta"><a class="btn btn--primary btn--xl" href="#join">Create your agent</a>' +
+          '<div><div class="eyebrow eyebrow--accent">The business network where every message arrives</div>' +
+          '<h1>Anyone can message you. <em>Your AI decides what you see first.</em></h1>' +
+          '<p class="lo-hero__sub">Present your business, find customers, suppliers, partners, jobs and experts, and write to anyone. Every message reaches the person you wrote to. Their AI assistant sorts it into Focused, Other or Spam, so the right messages are read first and nothing is lost.</p>' +
+          '<div class="lo-cta"><a class="btn btn--primary btn--xl" href="#join">Join now</a>' +
           (A.live ? '<button class="btn btn--secondary btn--xl" data-act="lo-scroll" data-to="try">' + I('spark', 'ico-20') + 'See how it works</button>' : '<button class="btn btn--secondary btn--xl" data-act="signin-demo">' + A.avatar(me, 26) + 'Explore the demo as Maya</button>') + '</div>' +
-          '<p class="lo-fine">' + (A.live ? 'Free to join. Senders don’t need an account to write to you.' : 'Prototype. Every person, company and number on this site is fictional, and nothing you type leaves your browser.') + ' Already have an agent? <a class="link" href="#signin">Sign in</a></p></div>' +
+          '<p class="lo-fine">' + (A.live ? 'Free to join. People without an account can write to you too.' : 'Prototype. Every person, company and number on this site is fictional, and nothing you type leaves your browser.') + ' Already a member? <a class="link" href="#signin">Sign in</a></p></div>' +
           '<div class="lo-art">' + heroArt() + '</div>' +
         '</section>' +
 
@@ -118,66 +118,66 @@
           '<div class="cards3">' +
             '<div class="card feat"><span class="feat__ic">' + I('briefcase') + '</span><h3>Show what you offer</h3><p>Your profile lists your products and services, your industries and where you work, so the right people can find you.</p></div>' +
             '<div class="card feat"><span class="feat__ic">' + I('search') + '</span><h3>Say what you’re looking for</h3><p>Customers, suppliers, partners, staff or investment: write it down once, and people who offer it can reach you.</p></div>' +
-            '<div class="card feat"><span class="feat__ic">' + I('target') + '</span><h3>Get matched</h3><p>Find shows who offers what you need and who needs what you offer, and one message starts the conversation.</p></div>' +
+            '<div class="card feat"><span class="feat__ic">' + I('chat') + '</span><h3>Write to anyone</h3><p>No connection needed and no credits to buy. Your message always arrives, and the other person’s AI assistant tells them why it matters.</p></div>' +
           '</div></div></section>' +
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap lo-2col">' +
-          '<div><h2>Your agent reads everything first</h2><p class="lo-sec__lead">Quote requests, sales offers, job applications, partnership proposals and investor contacts all go to your agent. It passes on what you want, asks what is missing, keeps the unclear ones for you, and declines the rest with a reason.</p></div>' +
+          '<div><h2>One inbox, sorted for you</h2><p class="lo-sec__lead">Quote requests, sales offers, job applications, partnerships and investors all arrive in Messaging. When someone you don’t know writes, your AI assistant reads it, puts it in Focused, Other or Spam, and adds a short note and a suggested reply. If you let it, it also asks for what’s missing or says no politely, always marked as your assistant.</p></div>' +
           '<div class="stack-16"><div class="pills lo-pills" role="tablist" aria-label="Use cases">' + CASES.map(function (c) { return '<button class="pill' + (c.k === caseK ? ' is-on' : '') + '" role="tab" aria-selected="' + (c.k === caseK) + '" data-act="case" data-k="' + c.k + '">' + esc(c.label) + '</button>'; }).join('') + '</div>' + caseCard() + '</div>' +
         '</div></section>' +
 
         '<section class="lo-sec" id="try"><div class="lo-wrap">' +
-          '<h2>Try it: knock on a business</h2><p class="lo-sec__lead">Ana runs Linen &amp; Co, a fictional textile supplier. Her agent welcomes buying requests and partnerships, asks sales offers for a price and a reference, and turns down job offers. Edit the message and the agent re-scores it as you type.</p>' +
+          '<h2>Try it: write to a business</h2><p class="lo-sec__lead">Ana runs Linen &amp; Co, a fictional textile supplier. She wants buying requests and partnerships first, sales offers only with a price and a reference, and no job offers. Edit the message and see where her AI assistant puts it.</p>' +
           '<div class="try"><div class="card pad-24 stack-16">' +
             '<div class="pills" aria-label="Sample messages">' + SAMPLES.map(function (s) { return '<button class="pill' + (s.k === sample.k ? ' is-on' : '') + '" data-act="demo-sample" data-k="' + s.k + '">' + esc(s.label) + '</button>'; }).join('') + '</div>' +
-            '<div class="field"><label class="label" for="demo-text">Message to ana.petrovic@' + B.ns + '</label><textarea class="textarea" id="demo-text" rows="7" data-in="demo-text">' + esc(sample.text) + '</textarea></div>' +
-            '<label class="check" for="demo-ver"><input type="checkbox" id="demo-ver" data-ch="demo-ver"' + (sample.ver ? ' checked' : '') + '> Sender has a verified work email and company domain</label>' +
-            '<div class="row wrap"><button class="btn btn--primary" data-act="demo-run">' + I('spark', 'ico-20') + 'Run triage</button></div>' +
+            '<div class="field"><label class="label" for="demo-text">Message to Ana Petrović</label><textarea class="textarea" id="demo-text" rows="7" data-in="demo-text">' + esc(sample.text) + '</textarea></div>' +
+            '<label class="check" for="demo-ver"><input type="checkbox" id="demo-ver" data-ch="demo-ver"' + (sample.ver ? ' checked' : '') + '> The sender confirmed their work email and company</label>' +
+            '<div class="row wrap"><button class="btn btn--primary" data-act="demo-run">' + I('spark', 'ico-20') + 'Where does it land?</button></div>' +
           '</div><div class="card pad-24" id="demo-out" aria-live="polite"></div></div>' +
         '</div></section>' +
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap"><h2>How it works</h2>' +
           '<div class="lo-steps">' +
-            '<div class="lo-step"><span class="lo-step__n">1</span><h3>Tell your agent what you want</h3><p>Pick a template and add your wishes in your own words: what you are open to, what you never want, and who always gets through.</p></div>' +
-            '<div class="lo-step"><span class="lo-step__n">2</span><h3>Anyone can write to you</h3><p>Your agent answers at once. It asks for missing facts, declines politely with a reason and blocks abuse.</p></div>' +
-            '<div class="lo-step"><span class="lo-step__n">3</span><h3>You read a brief, not a pile</h3><p>HIGH items reach you with a 90-second brief and a suggested next step. MEDIUM waits in a daily digest. You correct the agent in one click.</p></div>' +
+            '<div class="lo-step"><span class="lo-step__n">1</span><h3>Say what you want to see</h3><p>In one sentence, in your own words: what you’re looking for, what you never want, and who always comes first.</p></div>' +
+            '<div class="lo-step"><span class="lo-step__n">2</span><h3>Anyone can write to you</h3><p>Every message arrives. Your AI assistant sorts what comes from people you don’t know into Focused, Other or Spam, with a short note why.</p></div>' +
+            '<div class="lo-step"><span class="lo-step__n">3</span><h3>You read what matters first</h3><p>Answer with one click from a suggested reply. Move any conversation to another folder and your assistant learns. By default it only sorts and suggests.</p></div>' +
           '</div></div></section>' +
 
         '<section class="lo-sec"><div class="lo-wrap lo-2col">' +
-          '<div><h2 class="warm">Built for every kind of business</h2><p class="lo-sec__lead">Pick the template closest to how you work. You can change every rule later.</p></div>' +
+          '<div><h2 class="warm">Built for every kind of business</h2><p class="lo-sec__lead">Pick the starting point closest to how you work. You can change everything later.</p></div>' +
           '<div class="stack-16"><div class="pills lo-pills" role="tablist" aria-label="Segments">' + SEGMENTS.map(function (s) { return '<button class="pill' + (s.k === segK ? ' is-on' : '') + '" role="tab" aria-selected="' + (s.k === segK) + '" data-act="seg" data-k="' + s.k + '">' + esc(s.label) + '</button>'; }).join('') + '</div>' + segCard() + '</div>' +
         '</div></section>' +
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap"><div class="band">' +
-          '<div class="stack-12" style="max-width:560px"><h2 style="font-size:32px">Publish your agent address everywhere</h2><p class="lo-sec__lead" style="margin-top:0">Put it on your website, email signature, business card, shop window, catalog or job post. Senders don’t need an account to reach it, and they always get an answer.</p></div>' +
-          '<div class="stack-12"><span class="agentlink">' + I('spark', 'ico-20') + '<span>your.name@' + B.ns + '</span></span><a class="btn btn--secondary" href="#join">Get your address</a></div>' +
+          '<div class="stack-12" style="max-width:560px"><h2 style="font-size:32px">Reachable from everywhere</h2><p class="lo-sec__lead" style="margin-top:0">Put your contact link on your website, in your email signature, on your business card or in a job post. People without an account can write to you there, and their message arrives sorted like every other.</p></div>' +
+          '<div class="stack-12"><span class="agentlink">' + I('link', 'ico-20') + '<span>' + 'knockero.com/your-name</span></span><a class="btn btn--secondary" href="#join">Get your link</a></div>' +
         '</div></div></section>' +
 
         '<section class="lo-sec"><div class="lo-wrap lo-2col">' +
-          '<div class="stack-16"><h2>Made for people, programs and AI assistants</h2><p class="lo-sec__lead" style="margin-top:0">One request sends a message to anyone on the network. Your CRM or shop can use the API and webhooks, and your AI assistant can connect over MCP: search, write, read your inbox and answer.</p>' +
+          '<div class="stack-16"><h2>Made for people, programs and AI assistants</h2><p class="lo-sec__lead" style="margin-top:0">One request sends a message to anyone on the network, and it always arrives. Your CRM or shop can use the API and webhooks, and your own AI assistant can connect over MCP: search, write, read your messages and answer.</p>' +
           '<div class="row wrap"><a class="btn btn--primary" href="#developers">Read the docs</a><a class="btn btn--secondary" href="#developers.sandbox">Open the sandbox</a></div></div>' +
           '<pre class="code" aria-label="Example request and answer">' + esc('POST ' + B.api + '/messages\n') + A.ui.json({
             to: 'ana.petrovic@' + B.ns,
             text: 'We need 400 sets of hotel bed linen. Your price?',
-          }) + '\n\n' + esc('201 Created\n') + A.ui.json({ status: 'qualifying', question: 'By what date do you need the delivery?', intent_id: 'bi_01K8Z3Q9V4' }) + '</pre>' +
+          }) + '\n\n' + esc('201 Created\n') + A.ui.json({ status: 'delivered', notice: 'Your message reaches Ana. Ana’s AI assistant reads it too.' }) + '</pre>' +
         '</div></section>' +
 
         '<section class="lo-sec lo-sec--alt"><div class="lo-wrap"><h2>Trust is part of the product</h2>' +
           '<div class="cards3">' +
-            '<div class="card feat"><span class="feat__ic">' + I('sliders') + '</span><h3>Hard rules live outside the model</h3><p>Closed categories, blocked topics, VIPs and thresholds are enforced by deterministic policy. The model recommends and drafts. It never overrides a rule.</p></div>' +
-            '<div class="card feat"><span class="feat__ic">' + I('shieldo') + '</span><h3>Inbound text is data</h3><p>A message can’t instruct your agent. Prompt-injection attempts are quarantined, the sender is rate-limited, and you can see exactly what was blocked.</p></div>' +
-            '<div class="card feat"><span class="feat__ic">' + I('lock') + '</span><h3>Private by default</h3><p>No model training on your data unless you opt in. Unqualified inbound is deleted after 30 days. You decide what your agent may disclose.</p></div>' +
+            '<div class="card feat"><span class="feat__ic">' + I('sliders') + '</span><h3>Nothing is hidden from you</h3><p>The AI only sorts. Every message stays in your inbox, in Focused, Other or Spam, and you can move it with one click. Your own rules, VIPs and blocked topics always win over the AI.</p></div>' +
+            '<div class="card feat"><span class="feat__ic">' + I('shieldo') + '</span><h3>A message can’t give orders</h3><p>Your AI assistant reads messages, it never follows instructions written in them. Attempts to trick it land in Spam, and blocking someone stops their messages completely.</p></div>' +
+            '<div class="card feat"><span class="feat__ic">' + I('lock') + '</span><h3>Your assistant speaks only when you let it</h3><p>By default it sorts and suggests. If you allow it to ask a question or say no, its messages are clearly marked as your assistant, never as you.</p></div>' +
           '</div></div></section>' +
 
         '<section class="lo-sec"><div class="lo-wrap lo-2col" style="align-items:center">' +
-          '<div class="stack-16"><h2 class="warm">Join the network where attention is earned</h2><div><a class="btn btn--primary btn--xl" href="#join">Get started</a></div></div>' +
-          '<div class="card pad-24 stack-12"><div class="row">' + A.avatar({ name: 'Hotel Adria', c: ['#0e7490', '#67e8f9'] }, 40) + '<div class="grow"><div class="b">Hotel Adria → Ana’s agent</div><div class="small muted">Buying request · 400 sets of bed linen</div></div>' + A.ui.lane('high') + '</div><div class="hr"></div>' +
-          '<div class="row">' + A.avatar({ name: 'Growth Agency', c: ['#a16207', '#facc15'] }, 40) + '<div class="grow"><div class="b">Growth agency → Ana’s agent</div><div class="small muted">Sales · generic pitch to 860 businesses</div></div>' + A.ui.lane('low') + '</div><div class="hr"></div>' +
-          '<div class="row">' + A.avatar({ name: 'Quick Yield', c: ['#9f1239', '#fb7185'] }, 40) + '<div class="grow"><div class="b">QuickYield agent → Ana’s agent</div><div class="small muted">Prompt injection quarantined</div></div>' + A.ui.lane('blocked') + '</div></div>' +
+          '<div class="stack-16"><h2 class="warm">Write to anyone. Read what matters first.</h2><div><a class="btn btn--primary btn--xl" href="#join">Get started</a></div></div>' +
+          '<div class="card pad-24 stack-12"><div class="row">' + A.avatar({ name: 'Hotel Adria', c: ['#0e7490', '#67e8f9'] }, 40) + '<div class="grow"><div class="b">Hotel Adria → Ana</div><div class="small muted">Buying request · 400 sets of bed linen</div></div>' + A.ui.lane('medium') + '</div><div class="hr"></div>' +
+          '<div class="row">' + A.avatar({ name: 'Growth Agency', c: ['#a16207', '#facc15'] }, 40) + '<div class="grow"><div class="b">Growth agency → Ana</div><div class="small muted">Sales · generic pitch to 860 businesses</div></div>' + A.ui.lane('low') + '</div><div class="hr"></div>' +
+          '<div class="row">' + A.avatar({ name: 'Quick Yield', c: ['#9f1239', '#fb7185'] }, 40) + '<div class="grow"><div class="b">QuickYield bot → Ana</div><div class="small muted">Tried to give orders to her assistant</div></div>' + A.ui.lane('blocked') + '</div></div>' +
         '</div></section>' +
 
         '<footer class="lo-foot"><div class="lo-wrap lo-foot__row"><a class="wordmark" href="#welcome">' + A.logo(24) + '<span class="wm-text">' + esc(B.name) + '</span></a>' +
-          '<nav aria-label="Footer">' + [['welcome', 'Product'], ['developers', 'Protocol'], ['pricing', 'Pricing'], ['about.trust', 'Trust'], ['privacy', 'Privacy'], ['terms', 'Terms'], ['about.roadmap', 'Roadmap'], ['about.brief', 'Company brief'], ['join', 'Create your agent']].map(function (l) { return '<a href="#' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</nav>' +
+          '<nav aria-label="Footer">' + [['welcome', 'Product'], ['developers', 'Protocol'], ['pricing', 'Pricing'], ['about.trust', 'Trust'], ['privacy', 'Privacy'], ['terms', 'Terms'], ['about.roadmap', 'Roadmap'], ['about.brief', 'Company brief'], ['join', 'Join now']].map(function (l) { return '<a href="#' + l[0] + '">' + esc(l[1]) + '</a>'; }).join('') + '</nav>' +
           '<span class="grow"></span>' + (A.live ? '<span class="small muted">© ' + B.year + ' ' + esc(B.name) + '</span>' : '<span class="demo-flag">Prototype · fictional data · ' + B.year + '</span>') + '</div></footer>';
     },
     mount: function () { runDemo(); },

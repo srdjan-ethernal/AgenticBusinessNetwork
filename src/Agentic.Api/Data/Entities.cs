@@ -126,6 +126,8 @@ public sealed class Intent
     public string? AgentState { get; set; }
     /// <summary>Written as a plain message (Messages or POST /v1/messages), not as a structured Knock.</summary>
     public bool ViaMessage { get; set; }
+    /// <summary>The message is already in the conversation: it arrived there when it was sent, and the agent only sorts it.</summary>
+    public bool InThread { get; set; }
     /// <summary>Marketing: declared by the sender, or selling by its content. Shown to the recipient; the basis for paid reach later.</summary>
     public bool Promotional { get; set; }
 
@@ -350,6 +352,11 @@ public sealed class Conversation
     public DateTime LastAt { get; set; }
     public string LastFromId { get; set; } = "";
     public string LastText { get; set; } = "";
+    /// <summary>The newest message was written by the AI assistant of <see cref="LastFromId"/>.</summary>
+    public bool LastByAgent { get; set; }
+    /// <summary>Where each side keeps the conversation when they moved it themselves: focused · other · spam. Null: the AI sorts it.</summary>
+    public string? AFolder { get; set; }
+    public string? BFolder { get; set; }
     // Newest message each side has read, and the newest one each side was emailed about.
     public long AReadId { get; set; }
     public long BReadId { get; set; }
@@ -365,6 +372,8 @@ public sealed class DirectMessage
     public string FromId { get; set; } = "";
     /// <summary>The admin who wrote it, when it was sent as a company page.</summary>
     public string? ById { get; set; }
+    /// <summary>Written by the AI assistant of <see cref="FromId"/>, not by the person.</summary>
+    public bool ByAgent { get; set; }
     public string Text { get; set; } = "";
     public DateTime At { get; set; }
 }

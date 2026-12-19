@@ -138,26 +138,26 @@ public sealed partial class PolicyEngine(Catalog catalog)
         var th = pol.Thresholds;
 
         string lane, why;
-        if (inj is not null || p.Abuse >= 3) { lane = Lanes.Blocked; why = inj is not null ? "Prompt injection detected. The text was treated as data, quarantined, and the sender was rate-limited." : "Repeated abuse reports. The sender is blocked."; }
-        else if (blockedKw is not null) { lane = Lanes.Declined; why = "Contains a blocked topic: “" + blockedKw + "”."; }
-        else if (status == "closed" && !vip) { lane = Lanes.Declined; why = catLabel + " is closed in your policy. Declined automatically with a reason."; }
-        else if (vip) { lane = Lanes.High; why = "VIP bypass: escalated regardless of score."; }
-        else if (pol.ThesisHardFilter && it.Category == "fundraising" && pol.OpenTo.Count > 0 && overlap.Count == 0) { lane = Lanes.Low; why = "Outside the industries you invest in. Your policy caps these at LOW."; }
-        else if (score >= th.High && pf >= 0.6 && (!pol.RequireVerified || verified)) { lane = Lanes.High; why = "Score " + score + " clears your HIGH threshold of " + th.High + " and the policy check passed."; }
-        else if (score >= th.High) { lane = Lanes.Medium; why = pf < 0.6 ? "Score is high, but policy fit is weak. Held for review." : "Score is high, but the sender is not verified."; }
-        else if (score >= th.Medium) { lane = Lanes.Medium; why = missing.Count > 0 || questions.Count > 0 ? "Promising but incomplete. Qualification questions triggered." : "Score " + score + " sits between your MEDIUM (" + th.Medium + ") and HIGH (" + th.High + ") thresholds."; }
-        else { lane = Lanes.Low; why = "Score " + score + " is below your MEDIUM threshold of " + th.Medium + "."; }
-        if (pol.Focus && lane == Lanes.High && !vip) { lane = Lanes.Medium; why = "Focus mode is on. Held for your next digest; only VIPs interrupt you."; }
+        if (inj is not null || p.Abuse >= 3) { lane = Lanes.Blocked; why = inj is not null ? "This message tries to give orders to your AI assistant. It was only read, never followed." : "Several people reported this sender."; }
+        else if (blockedKw is not null) { lane = Lanes.Declined; why = "It mentions a topic you blocked: “" + blockedKw + "”."; }
+        else if (status == "closed" && !vip) { lane = Lanes.Declined; why = catLabel + " is a kind of message you closed."; }
+        else if (vip) { lane = Lanes.High; why = "From one of your VIPs."; }
+        else if (pol.ThesisHardFilter && it.Category == "fundraising" && pol.OpenTo.Count > 0 && overlap.Count == 0) { lane = Lanes.Low; why = "A funding request outside the industries you invest in."; }
+        else if (score >= th.High && pf >= 0.6 && (!pol.RequireVerified || verified)) { lane = Lanes.High; why = "A strong match for what you’re looking for."; }
+        else if (score >= th.High) { lane = Lanes.Medium; why = pf < 0.6 ? "It looks good, but isn’t clearly what you’re looking for." : "It looks good, but the sender hasn’t confirmed who they are."; }
+        else if (score >= th.Medium) { lane = Lanes.Medium; why = missing.Count > 0 || questions.Count > 0 ? "Promising, but some details are missing." : "A possible match for what you’re looking for."; }
+        else { lane = Lanes.Low; why = "It doesn’t match what you’re looking for."; }
+        if (pol.Focus && lane == Lanes.High && !vip) { lane = Lanes.Medium; why = "Focus mode is on, so only VIPs notify you."; }
 
         var au = pol.Autonomy;
         var nq = questions.Count;
         var action = lane switch
         {
-            Lanes.High => "Escalate to you with a brief",
-            Lanes.Medium => nq > 0 && au.AutoQuestion ? "Ask " + nq + " qualification question" + (nq > 1 ? "s" : "") : au.Digest ? "Batch into your " + (string.IsNullOrEmpty(au.DigestTime) ? "08:30" : au.DigestTime) + " digest" : "Hold for review",
-            Lanes.Low => au.AutoDecline ? "Decline politely with a reason" : "Keep for you to decide",
-            Lanes.Declined => "Declined with a reason",
-            _ => "Blocked and reported",
+            Lanes.High => "Focused, marked important",
+            Lanes.Medium => nq > 0 && au.AutoQuestion ? "Ask " + nq + " question for the sender" + (nq > 1 ? "s" : "") : au.Digest ? "Focused, in your " + (string.IsNullOrEmpty(au.DigestTime) ? "08:30" : au.DigestTime) + " digest" : "Focused",
+            Lanes.Low => au.AutoDecline ? "Other, with a polite no" : "Other, for you to decide",
+            Lanes.Declined => "Other",
+            _ => "Spam",
         };
 
         return new Evaluation

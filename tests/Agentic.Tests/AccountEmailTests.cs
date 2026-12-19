@@ -183,7 +183,7 @@ public sealed class AccountEmailTests(AccountMailFactory factory) : IClassFixtur
         await worker.RunOnce(today.AddDays(1).AddHours(8));
         var digest = (await MailTo("digest@northwind.dev", "digest")).Single();
         Assert.Contains("Lena Hoff", digest.Text);
-        Assert.Contains("screened 1 new intent", digest.Text);
+        Assert.Contains("sorted 1 new message", digest.Text);
         Assert.Contains("https://agentic.test/#inbox." + intentId, digest.Text);
         Assert.StartsWith("https://agentic.test/#digest-off.", digest.UnsubscribeUrl);
 
@@ -197,7 +197,7 @@ public sealed class AccountEmailTests(AccountMailFactory factory) : IClassFixtur
         (await owner.PostAsJsonAsync($"/api/intents/{intentId}/action", new { action = "hold" })).EnsureSuccessStatusCode();
         await worker.RunOnce(today.AddDays(3).AddHours(8));
         var second = (await MailTo("digest@northwind.dev", "digest", 2)).Last();
-        Assert.Contains("[HELD", second.Text);
+        Assert.Contains("[BACK TODAY]", second.Text);
 
         // The one-click link in the email turns digests off.
         var offToken = second.UnsubscribeUrl![(second.UnsubscribeUrl.IndexOf("#digest-off.", StringComparison.Ordinal) + 12)..];

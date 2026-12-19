@@ -144,7 +144,7 @@
         ['Model cost exceeds pricing', 'Small models for classification, structured fields, caching, batching, bring-your-own-model tiers'], ['Protocol adoption is slow', 'Useful without the protocol; recipient endpoints pull senders into structured submission'],
         ['Name confusion', 'Knockero is a coined name (from “knock”) with its own .com domain. Register the trademark in the launch markets before the public launch.'],
       ])) +
-      card('Naming', '<p><b>Knockero</b> comes from <i>knock</i>: anyone can knock on your door, and your agent decides who comes in. The open protocol keeps its descriptive name, the <b>Business Intent Protocol</b>, and the category is a <b>recipient-owned business agent network</b>.</p>');
+      card('Naming', '<p><b>Knockero</b> comes from <i>knock</i>: anyone can knock on your door, every knock is heard, and your AI assistant decides which you answer first. The open protocol keeps its descriptive name, the <b>Business Intent Protocol</b>, and the category is a <b>recipient-owned business agent network</b>.</p>');
   }
 
   A.view('about', {

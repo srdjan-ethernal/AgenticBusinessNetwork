@@ -20,6 +20,9 @@ public static class MessagesApi
             var (sent, error) = await outreach.Send(Id(user), memberId, body.Text, user.FindFirstValue(CompaniesApi.ActorClaim), body.Promotional);
             return sent is null ? Results.BadRequest(new { error }) : Results.Json(sent, Domain.Json.Web, statusCode: StatusCodes.Status201Created);
         });
+        // The owner moves a conversation to focused, other or spam; null gives it back to the AI assistant.
+        g.MapPost("/with/{memberId}/folder", async (string memberId, FolderBody body, ClaimsPrincipal user, Messaging messaging) =>
+            await messaging.Move(Id(user), memberId, body.Folder) ? Results.Ok(new { unread = await messaging.Unread(Id(user)) }) : Results.BadRequest(new { error = "Choose focused, other or spam." }));
         g.MapPost("/with/{memberId}/read", async (string memberId, ClaimsPrincipal user, Messaging messaging) =>
         {
             await messaging.MarkRead(Id(user), memberId);
@@ -39,6 +42,7 @@ public static class MessagesApi
     }
 
     private sealed record MessageBody(string? Text, bool Promotional = false);
+    private sealed record FolderBody(string? Folder);
 
     private static string Id(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
 }

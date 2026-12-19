@@ -4,7 +4,7 @@
     name: 'Knockero',
     short: 'Knockero',
     ns: 'knockero',
-    tagline: 'Anyone can knock. Your agent decides who comes in.',
+    tagline: 'Anyone can message you. Your AI decides what you see first.',
     protocol: 'Business Intent Protocol',
     pv: '0.1',
     api: 'https://knockero.com/v1',

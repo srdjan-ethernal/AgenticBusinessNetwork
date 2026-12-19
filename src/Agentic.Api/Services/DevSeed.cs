@@ -55,7 +55,9 @@ public static class DevSeed
         await db.SaveChangesAsync();
 
         var myPolicy = core.Catalog.DefaultPolicy();
-        myPolicy.Autonomy.AutoDecline = true;   // the demo shows an agent that may decline on its own
+        // The demo shows an assistant that may decline and ask on its own.
+        myPolicy.Autonomy.AutoDecline = true;
+        myPolicy.Autonomy.AutoQuestion = true;
         var rec = new PolicyRecord { OwnerId = me };
         rec.Write(myPolicy);
         db.Policies.Add(rec);

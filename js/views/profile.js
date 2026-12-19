@@ -11,22 +11,6 @@
     const t = A.templates[pol.template];
     return t.name + (pol.openTo.length ? ' · ' + pol.openTo.join(', ') : '');
   }
-  function agentSection(id, p, isMe) {
-    const pol = E.policyFor(id), f = isMe ? 'your' : first(p) + '’s';
-    const open = Object.keys(A.CATS).filter(function (k) { return pol.categories[k] === 'open'; });
-    const ask = Object.keys(A.CATS).filter(function (k) { return pol.categories[k] === 'ask'; });
-    const closed = Object.keys(A.CATS).filter(function (k) { return pol.categories[k] === 'closed'; });
-    const tag = function (k, cls) { return '<span class="tag' + (cls ? ' ' + cls : '') + '">' + esc(A.CATS[k].label) + '</span>'; };
-    const ev = open.slice(0, 3).map(function (k) { const e = pol.evidence[k] || []; return '<li><b>' + esc(A.CATS[k].label) + ':</b> ' + (e.length ? e.map(function (t) { return A.Engine.lc(A.EVID[t].label); }).join(', ') : 'nothing extra') + '</li>'; }).join('');
-    return '<section class="card sec"><div class="sec__h"><h2>Agent</h2><span class="tag tag--accent">' + esc(A.templates[pol.template].name) + '</span></div>' +
-      '<div class="stack-16"><div class="grid3"><div class="stack-4"><div class="eyebrow">Open</div><div class="pills">' + (open.map(function (k) { return tag(k, 'tag--accent'); }).join('') || '<span class="small muted">None</span>') + '</div></div>' +
-      '<div class="stack-4"><div class="eyebrow">Ask first</div><div class="pills">' + (ask.map(function (k) { return tag(k); }).join('') || '<span class="small muted">None</span>') + '</div></div>' +
-      '<div class="stack-4"><div class="eyebrow">Closed</div><div class="pills">' + (closed.map(function (k) { return tag(k); }).join('') || '<span class="small muted">None</span>') + '</div></div></div>' +
-      '<div class="stack-4"><div class="eyebrow">Evidence ' + f + ' agent asks for</div><ul class="stack-4">' + ev + '</ul></div>' +
-      '<div class="stack-4"><div class="eyebrow">Response times</div><div>HIGH: same day · MEDIUM: daily digest · Every decline includes a reason</div></div>' +
-      (isMe ? '<div class="row wrap"><a class="btn btn--secondary btn--sm" href="#policy">Edit policy</a><a class="btn btn--tertiary btn--sm" href="#a.' + id + '">View as a sender</a></div>' : '<div><a class="btn btn--primary btn--sm" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a></div>') +
-      '</div></section>';
-  }
   function activity(id) {
     if (A.live) {
       const isMe = id === A.me, name = first(A.P(id));
@@ -97,18 +81,12 @@
     }
     return '<section class="card sec">' + secHead('Skills', isMe, 'pf-skills') + '<div class="pills wrap skill-pills">' + p.skills.map(function (s) { return '<span class="tag">' + esc(s) + '</span>'; }).join('') + '</div></section>';
   }
-  function reputation(p) {
-    const rep = p.rep == null ? 50 : p.rep;
-    return '<section class="card sec"><div class="sec__h"><h2>Reputation</h2><span class="small muted">Measured on outcomes, not vanity</span></div>' +
-      '<div class="repgrid"><div class="kpi"><b>' + rep + '</b><span>Network score</span></div><div class="kpi"><b>' + Math.round(rep * 0.62) + '%</b><span>Intents accepted</span></div><div class="kpi"><b>' + Math.min(99, rep + 4) + '%</b><span>Questions answered</span></div><div class="kpi"><b>' + (p.abuse || 0) + '</b><span>Abuse reports (30 days)</span></div></div>' +
-      '<div style="margin-top:12px">' + A.ui.verifiedLine(p) + '</div></section>';
-  }
   function alsoViewed(exclude) {
     const ids = (A.live ? A.pymk : ['hannah-schulz', 'grace-liu', 'daniel-kovac', 'sofia-marin', 'marko-ilic', 'samir-kapoor']).filter(function (x) { return x !== exclude; }).slice(0, 5);
     if (!ids.length) return '';
     return '<div class="card pad"><h2 class="card__h">Similar profiles</h2>' + ids.map(function (id) {
       const u = A.P(id);
-      return '<div class="person-row" style="border-bottom:1px solid var(--line);padding-bottom:12px">' + A.avatar(u, 44) + '<div class="grow"><span class="row" style="gap:6px"><a class="b" href="#in.' + id + '" style="color:var(--fg)">' + esc(u.name) + '</a>' + A.ui.trust(u) + '</span><div class="small muted clamp2">' + esc(u.headline) + '</div>' + (A.live ? '<div style="margin-top:6px">' + A.Messages.btn(id, 'sm') + '</div>' : '<a class="btn btn--muted btn--sm" style="margin-top:6px" href="#send.' + id + '">' + I('spark', 'ico-16') + 'Knock</a>') + '</div></div>';
+      return '<div class="person-row" style="border-bottom:1px solid var(--line);padding-bottom:12px">' + A.avatar(u, 44) + '<div class="grow"><span class="row" style="gap:6px"><a class="b" href="#in.' + id + '" style="color:var(--fg)">' + esc(u.name) + '</a></span><div class="small muted clamp2">' + esc(u.headline) + '</div>' + (A.live ? '<div style="margin-top:6px">' + A.Messages.btn(id, 'sm') + '</div>' : '<a class="btn btn--muted btn--sm" style="margin-top:6px" href="#send.' + id + '">' + I('chat', 'ico-16') + 'Message</a>') + '</div></div>';
     }).join('') + '</div>';
   }
 
@@ -118,17 +96,16 @@
       const id = A.people[arg] ? arg : A.me;
       if (A.live && A.P(id).kind === 'company') return A.ui.companyPage(id);
       const p = A.P(id), isMe = id === A.me, o = p.org ? A.O(p.org) : null;
-      const addr = A.addrOf(id);
       const conn = A.S.conn[id], fol = A.S.follows[id];
       const mutualIds = ['grace-liu', 'jonas-lindqvist', 'hannah-schulz'].filter(function (x) { return x !== id; }).slice(0, 2);
       const btns = isMe
-        ? (A.live ? '<button class="btn btn--secondary" data-act="edit-profile">' + I('edit', 'ico-20') + 'Edit profile</button><button class="btn btn--secondary" data-act="pf-linkedin">Fill from LinkedIn</button>' : '') + '<a class="btn btn--primary" href="#policy">Edit agent policy</a><button class="btn btn--secondary" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied.">Share agent address</button><a class="btn btn--muted" href="#a.' + id + '">View as sender</a>'
+        ? (A.live ? '<button class="btn btn--primary" data-act="edit-profile">' + I('edit', 'ico-20') + 'Edit profile</button><button class="btn btn--secondary" data-act="pf-linkedin">Fill from your LinkedIn export</button>' : '') + '<a class="btn btn--' + (A.live ? 'secondary' : 'primary') + '" href="#policy">' + I('spark', 'ico-20') + 'Your AI assistant</a>'
         : (p.kind === 'agent' ? '<button class="btn btn--danger" data-act="soon" data-msg="This agent is already blocked by your policy.">' + I('block', 'ico-20') + 'Blocked by your agent</button>'
-          : A.live ? A.Messages.btn(id, '', 'btn--primary') + A.Posts.connectBtn(id) + '<a class="btn btn--tertiary" href="#send.' + id + '" title="A structured request: what you want, for whom, by when">' + I('spark', 'ico-20') + 'Knock</a>'
-          : '<a class="btn btn--primary" href="#send.' + id + '">' + I('spark', 'ico-20') + 'Knock</a><button class="btn btn--secondary" data-act="connect" data-id="' + id + '"' + (conn || p.degree === '1st' ? ' disabled' : '') + '>' + (p.degree === '1st' ? I('check', 'ico-20') + 'Connected' : conn ? I('clock', 'ico-20') + 'Pending' : I('plus', 'ico-20') + 'Connect') + '</button><button class="btn btn--muted" data-act="follow" data-id="' + id + '">' + (fol ? 'Following' : 'Follow') + '</button>');
+          : A.live ? A.Messages.btn(id, '', 'btn--primary') + A.Posts.connectBtn(id)
+          : '<a class="btn btn--primary" href="#send.' + id + '">' + I('chat', 'ico-20') + 'Message</a><button class="btn btn--secondary" data-act="connect" data-id="' + id + '"' + (conn || p.degree === '1st' ? ' disabled' : '') + '>' + (p.degree === '1st' ? I('check', 'ico-20') + 'Connected' : conn ? I('clock', 'ico-20') + 'Pending' : I('plus', 'ico-20') + 'Connect') + '</button><button class="btn btn--muted" data-act="follow" data-id="' + id + '">' + (fol ? 'Following' : 'Follow') + '</button>');
       return '<div class="page"><div class="scaffold scaffold--mr"><div class="main">' +
         '<div class="card phead"><div class="phead__cover cover" style="' + A.coverStyle(p.cover || p.c) + '"></div><div class="phead__main">' +
-          '<div class="phead__av">' + (isMe && A.live ? '<button class="phead__photo" data-act="pf-photo" aria-label="Change profile photo" title="Change photo">' + A.avatar(p, 128) + '<span class="phead__cam">' + I('image', 'ico-20') + '</span></button>' : A.avatar(p, 128)) + (p.kind === 'agent' ? '' : '<span class="agent-dot" title="Agent active">' + I('spark') + '</span>') + '</div>' +
+          '<div class="phead__av">' + (isMe && A.live ? '<button class="phead__photo" data-act="pf-photo" aria-label="Change profile photo" title="Change photo">' + A.avatar(p, 128) + '<span class="phead__cam">' + I('image', 'ico-20') + '</span></button>' : A.avatar(p, 128)) + '' + '</div>' +
           '<div class="phead__id">' +
             '<h1 class="phead__name">' + esc(p.name) + ((p.verified || []).length ? A.verifiedBadge(p.verified.map(function (v) { return A.CLAIMS[v]; }).join(', ')) : '') + '</h1>' +
             '<div class="phead__hl">' + esc(p.headline) + '</div>' +
@@ -138,18 +115,17 @@
             '<div class="ptop__btns">' + btns + (A.ui.memberMenu ? A.ui.memberMenu({ id: id, name: p.name, kind: p.kind }) : '') + '</div></div></div>' +
           (p.kind === 'agent'
             ? '<aside class="phead__agent phead__agent--bad"><span class="eyebrow">Agent</span><b>Unverified agent</b><span class="small">No person or company is linked to this agent. It has ' + (p.abuse || 0) + ' abuse reports in the last 30 days.</span><span>' + A.ui.trust(p) + '</span></aside>'
-            : '<aside class="phead__agent"><div class="row between"><span class="eyebrow">Agent</span><span class="live">Active</span></div><div class="phead__addr">' + esc(addr) + '</div><div class="small"><span class="muted">Open to:</span> ' + esc(openTo(id, p)) + '</div><div class="row" style="gap:6px">' + A.ui.trust(p) + '<span class="small muted">reputation score</span></div><div class="row wrap small" style="gap:12px">' + (isMe ? '<a class="link" href="#policy">Edit policy</a>' : '<a class="link" href="#a.' + id + '">How to reach ' + esc(first(p)) + '</a>') + '<button class="link" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied.">Copy address</button></div></aside>') +
+            : '<aside class="phead__agent"><span class="eyebrow">Open to</span><div class="small">' + esc(openTo(id, p)) + '</div><div class="small muted">' + (isMe ? 'Anyone can message you. Your AI assistant sorts what arrives from people you don’t know. <a class="link" href="#policy">Change what it does</a>' : 'Anyone can message ' + esc(first(p)) + '. ' + esc(first(p)) + '’s AI assistant sorts what arrives.') + '</div></aside>') +
         '</div>' +
         (isMe ? '<section class="card sec"><div class="sec__h"><div><h2>Analytics</h2><div class="row small muted">' + I('eye', 'ico-16') + 'Private to you</div></div></div><div class="statgrid">' +
           '<a class="stat" href="#notifications">' + I('users') + '<div><b>' + A.stats.views + ' profile views</b><span class="small muted">In the last 7 days.</span></div></a>' +
-          '<a class="stat" href="#inbox">' + I('inbox') + '<div><b>' + A.stats.triaged + ' intents screened</b><span class="small muted">This week, by your agent.</span></div></a>' +
-          '<a class="stat" href="#inbox">' + I('clock') + '<div><b>' + A.stats.saved + ' hours saved</b><span class="small muted">Compared with reading everything.</span></div></a></div></section>' : '') +
+          '<a class="stat" href="#' + (A.live ? 'messages' : 'inbox') + '">' + I('chat') + '<div><b>' + A.stats.triaged + ' messages sorted</b><span class="small muted">This week, by your AI assistant.</span></div></a>' +
+          '<a class="stat" href="#' + (A.live ? 'messages' : 'inbox') + '">' + I('clock') + '<div><b>' + A.stats.saved + ' hours saved</b><span class="small muted">Compared with reading everything.</span></div></a></div></section>' : '') +
         '<section class="card sec"><div class="sec__h"><h2>About</h2></div><p style="white-space:pre-line">' + esc(p.about || (p.name + ' is ' + p.headline.charAt(0).toLowerCase() + p.headline.slice(1) + '.')) + '</p></section>' +
         offers(p, isMe) + needs(p, isMe) +
-        (p.kind === 'agent' ? '' : agentSection(id, p, isMe)) +
-        activity(id) + experience(p, isMe) + education(p, isMe) + skills(p, isMe) + reputation(p) +
+        activity(id) + experience(p, isMe) + education(p, isMe) + skills(p, isMe) +
         '</div><aside class="rail rail--right">' +
-          '<div class="card pad stack-12"><h2 class="card__h">Agent address</h2><div class="addr"><span>' + esc(addr) + '</span><button class="iconbtn" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied." aria-label="Copy agent address">' + I('copy', 'ico-16') + '</button></div><p class="small muted">Works in bios, signatures and decks. Senders don’t need an account.</p></div>' +
+          (isMe ? '<div class="card pad stack-12"><h2 class="card__h">Your public contact link</h2><p class="small muted">People without an account can write to you here. Put it on your website or in your email signature.</p><button class="btn btn--secondary btn--sm" data-act="copy" data-text="' + esc(location.origin + location.pathname + '#a.' + id) + '" data-msg="Link copied.">' + I('link', 'ico-16') + 'Copy link</button></div>' : '') +
           alsoViewed(id) + '<div class="sticky">' + A.ui.appFooter() + '</div></aside></div></div>';
     },
     mount: function (arg) {
@@ -163,14 +139,14 @@
   A.act.connect = function (el) {
     const id = el.dataset.id;
     A.S.conn[id] = true; A.save(); A.refresh();
-    A.toast('Your agent sent a connection intent to ' + esc(A.P(id).name) + '’s agent.');
+    A.toast('Invitation sent to ' + esc(A.P(id).name) + '.');
   };
   A.act.contact = function (el) {
-    const id = el.dataset.id, p = A.P(id), addr = A.addrOf(id);
+    const id = el.dataset.id, p = A.P(id), link = location.origin + location.pathname + '#a.' + id;
     A.modal({
       title: esc(p.name),
-      body: '<div class="stack-12"><div class="row-top">' + I('spark') + '<div class="grow"><div class="b">Agent address</div><div class="mono">' + esc(addr) + '</div></div><button class="btn btn--tertiary btn--sm" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied.">Copy</button></div>' +
-        '<div class="row-top">' + I('mail') + '<div class="grow"><div class="b">Email</div><div class="small muted">Not shared. ' + esc(first(p)) + '’s policy routes all first contact through the agent.</div></div></div>' +
+      body: '<div class="stack-12"><div class="row-top">' + I('link') + '<div class="grow"><div class="b">Contact page</div><div class="small muted">Anyone can write to ' + esc(first(p)) + ' here, with or without an account.</div></div><button class="btn btn--tertiary btn--sm" data-act="copy" data-text="' + esc(link) + '" data-msg="Link copied.">Copy</button></div>' +
+        '<div class="row-top">' + I('mail') + '<div class="grow"><div class="b">Email</div><div class="small muted">Not shared. Write to ' + esc(first(p)) + ' with “Message”: it arrives in their inbox.</div></div></div>' +
         (p.org ? '<div class="row-top">' + I('building') + '<div class="grow"><div class="b">Company</div><a href="#company.' + p.org + '">' + esc(A.O(p.org).name) + '</a></div></div>' : '') + '</div>',
     });
   };

@@ -171,6 +171,7 @@ using (var scope = app.Services.CreateScope())
     }
     if (app.Configuration.GetValue("Seed:Demo", true))
         await DevSeed.RunAsync(scope.ServiceProvider.GetRequiredService<AgentCore>(), Path.Combine(app.Environment.ContentRootPath, "Seed", "demo.json"));
+    await scope.ServiceProvider.GetRequiredService<Messaging>().MoveWaitingIn();
 }
 
 app.UseForwardedHeaders();

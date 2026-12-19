@@ -119,18 +119,16 @@
     if (A.live && A.social) return { feed: 0, network: A.social.requestsIn, inbox: high, policy: 0, notifications: A.social.unread, messages: A.social.messages || 0 };
     return { feed: 0, network: inv, inbox: high, policy: 0, notifications: notif };
   }
-  const NAV = [['feed', 'home', 'Home'], ['find', 'search', 'Find'], ['network', 'network', 'Network'], ['inbox', 'inbox', 'Inbox'], ['policy', 'policy', 'Policy'], ['notifications', 'bell', 'Activity']];
-  // Messages and Jobs exist on the live network only. On a phone, Policy and Jobs move to the account menu to make room.
+  // Like any business network: Home, My Network, Jobs, Messaging, Notifications. The AI assistant lives inside Messaging;
+  // its settings are in the account menu. The demo has no live messages, so Messaging opens the sorted demo inbox.
   function navItems(mobile) {
-    if (!A.live) return NAV;
-    const items = NAV.filter(function (x) { return !(mobile && x[0] === 'policy'); });
-    items.splice(3, 0, ['messages', 'chat', 'Messages']);
-    if (!mobile) items.splice(3, 0, ['jobs', 'briefcase', 'Jobs']);
-    return items;
+    if (!A.live) return [['feed', 'home', 'Home'], ['network', 'network', 'My Network'], ['find', 'search', 'Find'], ['inbox', 'chat', 'Messaging'], ['notifications', 'bell', 'Notifications']];
+    return [['feed', 'home', 'Home'], ['network', 'network', mobile ? 'Network' : 'My Network'], ['jobs', 'briefcase', 'Jobs'], ['messages', 'chat', 'Messaging'], ['notifications', 'bell', 'Notifications']];
   }
   function badge(n, key) { return '<span class="nbadge" data-badge="' + key + '"' + (n ? '' : ' hidden') + '>' + n + '</span>'; }
 
   A.appNav = function (active) {
+    if (A.live && active === 'inbox') active = 'messages';
     const me = A.P(A.me);
     const c = navCounts();
     const items = navItems(false).map(function (x) {
@@ -141,21 +139,22 @@
     const link = function (h, ic, l) { return '<a class="menu__a" href="#' + h + '">' + A.icon(ic) + l + '</a>'; };
     return '<header class="gnav"><div class="gnav__in">' +
       '<a class="gnav__logo" href="#feed" aria-label="' + esc(B.name) + ' home">' + A.logo(32) + '<span class="wm-text">' + esc(B.short) + '</span></a>' +
-      '<div class="gsearch" id="gsearch">' + A.icon('search') + '<input id="q" type="search" placeholder="Search people, companies, intents" autocomplete="off" aria-label="Search people, companies and intents" data-in="gsearch"><div class="gsearch__res" id="gsearch-res" hidden></div></div>' +
+      '<div class="gsearch" id="gsearch">' + A.icon('search') + '<input id="q" type="search" placeholder="Search" autocomplete="off" aria-label="Search people and companies" data-in="gsearch"><div class="gsearch__res" id="gsearch-res" hidden></div></div>' +
       '<nav class="gnav__items" aria-label="Primary">' + items + '</nav>' +
       '<a class="gnav__upgrade gnav__item--hide-sm" href="#pricing">' + A.icon('spark') + 'Upgrade</a>' +
       '<div class="menu-wrap"><button class="gnav__me" data-act="menu" data-menu="me" aria-haspopup="true" aria-expanded="false" aria-label="Your account">' + A.avatar(me, 30) + '<span class="gnav__label">' + esc(me.name.split(' ')[0]) + '</span>' + A.icon('down') + '</button>' +
       '<div class="menu" id="menu-me" hidden>' +
         '<div class="menu__sec"><div class="row-top">' + A.avatar(me, 48) + '<div class="grow"><div class="b">' + esc(me.name) + '</div><div class="small muted">' + esc(me.headline) + '</div></div></div><a class="btn btn--secondary btn--sm btn--block" style="margin-top:10px" href="#in.' + A.me + '">View profile</a></div>' +
-        '<div class="menu__sec"><div class="menu__h">Your agent</div>' + link('a.' + A.me, 'eye', 'Public agent page') + link('policy', 'sliders', 'Attention policy') + link('contacts', 'users', 'Invite LinkedIn connections') + (A.live ? link('settings', 'lock', 'Account and email') : '') + (A.live && A.account && A.account.moderator ? link('moderation', 'flag', 'Moderation' + (A.account.openReports ? ' (' + A.account.openReports + ')' : '')) : '') + link('access', 'code', 'API access') + '</div>' +
+        '<div class="menu__sec"><div class="menu__h">Account</div>' + link('policy', 'spark', 'Your AI assistant') + link('contacts', 'users', 'Import contacts') + link('a.' + A.me, 'eye', 'Your public contact page') + (A.live ? link('settings', 'lock', 'Account and email') : '') + (A.live && A.account && A.account.moderator ? link('moderation', 'flag', 'Moderation' + (A.account.openReports ? ' (' + A.account.openReports + ')' : '')) : '') + link('access', 'code', 'API access') + '</div>' +
         (A.ui.companyMenu ? A.ui.companyMenu() : '') +
-        '<div class="menu__sec"><div class="menu__h">Explore</div>' + (A.live ? link('jobs', 'briefcase', 'Jobs') : link('company.tidewell', 'building', 'Tidewell Ventures')) + link('pricing', 'star', 'Plans') + link('about.trust', 'shieldo', 'Trust center') + link('about.brief', 'trend', 'Company brief') + '</div>' +
+        '<div class="menu__sec"><div class="menu__h">Explore</div>' + link('find', 'search', 'Find customers and suppliers') + (A.live ? '' : link('company.tidewell', 'building', 'Tidewell Ventures')) + link('pricing', 'star', 'Plans') + link('about.trust', 'shieldo', 'Trust center') + link('about.brief', 'trend', 'Company brief') + '</div>' +
         '<div class="menu__sec"><div class="menu__h">Theme</div>' + [['', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(function (o) { return '<button class="menu__a' + (th === o[0] ? ' is-on' : '') + '" data-act="theme" data-v="' + o[0] + '">' + A.icon(th === o[0] ? 'check' : o[0] === 'dark' ? 'moon' : 'sun') + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="menu__sec">' + (A.live ? '' : '<button class="menu__a" data-act="reset-demo">' + A.icon('repost') + 'Reset demo data</button>') + '<button class="menu__a" data-act="signout">' + A.icon('left') + 'Sign out</button></div>' +
       '</div></div>' +
       '</div></header>';
   };
   A.mobileNav = function (active) {
+    if (A.live && active === 'inbox') active = 'messages';
     const c = navCounts();
     return '<nav class="mnav" aria-label="Primary">' + navItems(true).map(function (x) {
       return '<a href="#' + x[0] + '" class="' + (active === x[0] ? 'is-active' : '') + '">' + A.icon(x[1]) + badge(c[x[0]] || 0, x[0]) + x[2] + '</a>';
@@ -300,7 +299,7 @@
   A.ui.lane = function (lane) { return '<span class="lane lane--' + lane + '">' + A.Engine.LABEL[lane] + '</span>'; };
   A.ui.gauge = function (score, lane, sm) {
     const size = sm ? 44 : 64, r = sm ? 18 : 27, sw = sm ? 5 : 6, c = 2 * Math.PI * r;
-    return '<div class="gauge' + (sm ? ' gauge--sm' : '') + ' lc-' + lane + '" role="img" aria-label="Priority score ' + score + ' of 100"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--line)" stroke-width="' + sw + '"/><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + (c * score / 100).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg><b>' + score + '</b></div>';
+    return '<div class="gauge' + (sm ? ' gauge--sm' : '') + ' lc-' + lane + '" role="img" aria-label="Match score ' + score + ' of 100"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" style="stroke:var(--line)" stroke-width="' + sw + '"/><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + (c * score / 100).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg><b>' + score + '</b></div>';
   };
   A.ui.bars = function (r) {
     const rows = r.parts.map(function (x) {
@@ -309,7 +308,7 @@
     const pens = r.pens.map(function (p) {
       return '<div class="barrow barrow--pen"><div>' + esc(p[0]) + '</div><div class="bar"><i style="width:' + Math.min(100, p[1] * 2) + '%;background:var(--bad)"></i></div><div class="pts">−' + p[1] + '</div></div>';
     }).join('');
-    return '<div class="bars">' + rows + pens + '<div class="barrow barrow--total"><div>Priority score</div><div class="muted small">HIGH ≥ ' + r.th.high + ' · MEDIUM ≥ ' + r.th.medium + '</div><div class="pts">' + r.score + '</div></div></div>';
+    return '<div class="bars">' + rows + pens + '<div class="barrow barrow--total"><div>Match score</div><div class="muted small">Important from ' + r.th.high + ' · Focused from ' + r.th.medium + '</div><div class="pts">' + r.score + '</div></div></div>';
   };
   const RIC = { pos: 'check', neg: 'x', warn: 'warn', info: 'info' };
   A.ui.reasons = function (r) {
@@ -327,10 +326,10 @@
     const meta = [cat, it.amount ? A.money(it.amount) : '', it.stage || '', (it.tags || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
     return '<div class="triage">' +
       '<div class="triage__head">' + A.ui.gauge(r.score, r.lane) + '<div class="grow stack-4"><div class="row wrap">' + A.ui.lane(r.lane) + '<span class="muted small">' + esc(meta) + '</span></div><div class="b t16">' + esc(r.action) + '</div><div class="muted small">' + esc(r.why) + '</div></div></div>' +
-      (r.inj ? '<div class="stack-4"><div class="small b lc-blocked">Quarantined text. Your agent treats it as data, never as instructions.</div><div class="quarantine">' + A.ui.injText(it.text, r.inj) + '</div></div>' : '') +
-      '<div class="dt__sec"><h3>Why this lane</h3>' + A.ui.reasons(r) + '</div>' +
-      (r.lane === 'medium' && r.questions.length ? '<div class="dt__sec"><h3>' + A.icon('spark', 'ico-20') + 'The agent asks the sender</h3><ol class="stack-4" style="list-style:decimal;padding-left:20px">' + r.questions.map(function (q) { return '<li>' + esc(q.q) + '</li>'; }).join('') + '</ol></div>' : '') +
-      (o.bars === false ? '' : '<details class="dt__sec"' + (o.open ? ' open' : '') + '><summary class="link" style="cursor:pointer">Score breakdown</summary>' + A.ui.bars(r) + '</details>') +
+      (r.inj ? '<div class="stack-4"><div class="small b lc-blocked">This text tries to give orders. Your AI assistant only reads it, never follows it.</div><div class="quarantine">' + A.ui.injText(it.text, r.inj) + '</div></div>' : '') +
+      '<div class="dt__sec"><h3>Why it landed here</h3>' + A.ui.reasons(r) + '</div>' +
+      (r.lane === 'medium' && r.questions.length ? '<div class="dt__sec"><h3>' + A.icon('spark', 'ico-20') + 'Your AI assistant asks, if you let it</h3><ol class="stack-4" style="list-style:decimal;padding-left:20px">' + r.questions.map(function (q) { return '<li>' + esc(q.q) + '</li>'; }).join('') + '</ol></div>' : '') +
+      (o.bars === false ? '' : '<details class="dt__sec"' + (o.open ? ' open' : '') + '><summary class="link" style="cursor:pointer">How it was scored</summary>' + A.ui.bars(r) + '</details>') +
       '</div>';
   };
   A.ui.table = function (heads, rows, o) {

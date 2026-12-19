@@ -71,7 +71,8 @@ public sealed class Autonomy
     /// <summary>Decline weak matches without asking the owner. Off unless the owner turns it on; closed categories and
     /// blocked topics, which the owner chose, are declined either way.</summary>
     public bool AutoDecline { get; set; }
-    public bool AutoQuestion { get; set; } = true;
+    /// <summary>Ask the sender for what is missing, in the conversation. Off unless the owner turns it on.</summary>
+    public bool AutoQuestion { get; set; }
     public bool Digest { get; set; } = true;
     public string DigestTime { get; set; } = "08:30";
     public bool Escalate { get; set; } = true;

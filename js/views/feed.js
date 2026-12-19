@@ -1,4 +1,4 @@
-/* Home feed: agent console rail, composer, agent digest, posts, trending rail */
+/* Home feed: profile rail, composer, posts, news rail */
 (function (A) {
   const esc = A.esc, I = A.icon, E = A.Engine;
   const expanded = {}, openCm = {};
@@ -9,32 +9,27 @@
   function findPost(id) { return allPosts().filter(function (p) { return p.id === id; })[0]; }
 
   A.ui.leftRail = function () {
-    const me = A.P(A.me), st = A.stats, pol = A.S.policy;
-    const c = E.counts(E.inbox()), n = A.intents.length;
-    const colors = { high: 'var(--high)', medium: 'var(--med)', low: 'var(--low)', declined: 'var(--fg-3)', blocked: 'var(--bad)' };
+    const me = A.P(A.me), st = A.stats, msgs = A.live ? 'messages' : 'inbox';
     return '<aside class="rail hide-md">' +
       '<div class="card card--clip idcard"><div class="idcard__cover cover" style="' + A.coverStyle(me.cover || me.c) + '"></div><div class="idcard__b">' +
         '<a class="idcard__av" href="#in.' + A.me + '" aria-label="Your profile">' + A.avatar(me, 72) + '</a><a class="idcard__nm" href="#in.' + A.me + '">' + esc(me.name) + '</a><div class="small clamp2">' + esc(me.headline) + '</div>' + (me.loc ? '<div class="small muted">' + esc(me.loc) + '</div>' : '') + '</div></div>' +
-      '<div class="card console">' +
-        '<div class="addr"><span>' + esc(me.addr) + '</span><button class="iconbtn" data-act="copy" data-text="' + esc(me.addr) + '" data-msg="Agent address copied." aria-label="Copy agent address">' + I('copy', 'ico-16') + '</button></div>' +
-        '<div class="stack"><div class="console__row"><span class="eyebrow">Today’s routing</span><span class="live' + (pol.focus ? ' live--off' : '') + '">' + (pol.focus ? 'Focus mode' : 'Agent active') + '</span></div>' +
-          '<div class="split" role="img" aria-label="' + E.LANES.map(function (l) { return c[l] + ' ' + E.LABEL[l]; }).join(', ') + '">' + E.LANES.filter(function (l) { return c[l]; }).map(function (l) { return '<span style="width:' + (c[l] / n * 100) + '%;background:' + colors[l] + '"></span>'; }).join('') + '</div>' +
-          '<div class="console__legend">' + E.LANES.map(function (l) { return '<a href="#inbox">' + A.ui.lane(l) + '<b>' + c[l] + '</b></a>'; }).join('') + '<a href="#policy"><span>Policy</span><b>v' + pol.version + '</b></a></div></div>' +
-        '<div class="console__stats"><a href="#inbox"><b>' + st.triaged + '</b><span>screened this week</span></a><a href="#inbox"><b>' + st.saved + 'h</b><span>of your time saved</span></a><a href="#in.' + A.me + '"><b>' + st.views + '</b><span>profile views</span></a></div>' +
+      '<div class="card pad stack-12"><div class="row" style="gap:8px">' + I('spark') + '<b>Your AI assistant</b></div>' +
+        '<p class="small muted" style="margin:0">Anyone can message you. Your assistant sorts what arrives from people you don’t know into Focused, Other and Spam, so you read what matters first.</p>' +
+        '<div class="console__stats"><a href="#' + msgs + '"><b>' + st.triaged + '</b><span>messages sorted this week</span></a><a href="#' + msgs + '"><b>' + st.saved + 'h</b><span>of your time saved</span></a><a href="#in.' + A.me + '"><b>' + st.views + '</b><span>profile views</span></a></div>' +
       '</div>' +
-      '<div class="card railnav sticky" style="padding-block:8px"><a href="#policy">' + I('sliders') + 'Attention policy</a><a href="#policy.vip">' + I('star') + 'VIP list</a><a href="#inbox">' + I('inbox') + 'Today’s digest</a><a href="#a.' + A.me + '">' + I('eye') + 'Your public agent page</a><a href="#access">' + I('code') + 'API access</a></div>' +
+      '<div class="card railnav sticky" style="padding-block:8px"><a href="#' + msgs + '">' + I('chat') + 'Messaging</a><a href="#policy">' + I('sliders') + 'AI assistant settings</a><a href="#find">' + I('search') + 'Find customers and suppliers</a><a href="#access">' + I('code') + 'API access</a></div>' +
       '</aside>';
   };
 
   function digestCard() {
     const list = E.sort(E.inbox()), c = E.counts(list);
     const top = list.filter(function (r) { return r.lane === 'high' && !(r.decision && r.decision.status); }).slice(0, 3);
-    return '<div class="card digest"><div class="row between"><div class="row"><span class="agent-av">' + I('spark') + '</span><div><div class="b">Your agent’s morning brief</div><div class="small muted">Only visible to you · ' + E.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + '</div></div></div></div>' +
-      '<div class="digest__grid"><div class="kpi"><b class="lc-high">' + c.high + '</b><span>HIGH for you</span></div><div class="kpi"><b class="lc-medium">' + c.medium + '</b><span>Being qualified</span></div><div class="kpi"><b>' + (c.low + c.declined) + '</b><span>Declined or archived</span></div><div class="kpi"><b class="lc-blocked">' + c.blocked + '</b><span>Blocked</span></div></div>' +
+    return '<div class="card digest"><div class="row between"><div class="row"><span class="agent-av">' + I('spark') + '</span><div><div class="b">Your AI assistant’s morning summary</div><div class="small muted">Only visible to you · ' + E.now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + '</div></div></div></div>' +
+      '<div class="digest__grid"><div class="kpi"><b class="lc-high">' + c.high + '</b><span>Important</span></div><div class="kpi"><b class="lc-medium">' + c.medium + '</b><span>Waiting for details</span></div><div class="kpi"><b>' + (c.low + c.declined) + '</b><span>In Other</span></div><div class="kpi"><b class="lc-blocked">' + c.blocked + '</b><span>Spam</span></div></div>' +
       (top.length ? '<ul class="stack" style="margin-top:12px">' + top.map(function (r) {
         return '<li><a class="row" href="#inbox.' + r.it.id + '" style="color:var(--fg)">' + A.avatar(r.p, 36) + '<span class="grow"><span class="b clamp1" style="display:block">' + esc(r.p.name) + '</span><span class="small muted clamp1" style="display:block">' + esc(r.it.objective) + '</span></span>' + A.ui.gauge(r.score, r.lane, true) + '</a></li>';
-      }).join('') + '</ul>' : '<p class="muted" style="margin-top:12px">You handled every HIGH item. Nice.</p>') +
-      '<div class="row wrap" style="margin-top:12px"><a class="btn btn--primary btn--sm" href="#inbox">Open Agent Inbox</a><a class="btn btn--tertiary btn--sm" href="#policy">Tune policy</a></div></div>';
+      }).join('') + '</ul>' : '<p class="muted" style="margin-top:12px">You answered everything important. Nice.</p>') +
+      '<div class="row wrap" style="margin-top:12px"><a class="btn btn--primary btn--sm" href="#inbox">Open Messaging</a><a class="btn btn--tertiary btn--sm" href="#policy">AI assistant settings</a></div></div>';
   }
 
   function chartSvg() {
@@ -115,7 +110,7 @@
     const connected = person && person.degree === '1st';
     return '<article class="card post" id="post-' + p.id + '">' + ctx +
       '<div class="post__hd"><a href="' + href + '" aria-label="' + esc(name) + '">' + av + '</a>' +
-        '<div class="post__who"><span class="row" style="gap:6px"><a class="nm" href="' + href + '">' + esc(name) + '</a>' + (person ? A.ui.trust(person) : '') + '</span><span class="hl clamp1">' + esc(sub) + '</span><span class="tm">' + (p.time === 'now' ? 'just now' : esc(p.time) + ' ago') + ' · public</span></div>' +
+        '<div class="post__who"><span class="row" style="gap:6px"><a class="nm" href="' + href + '">' + esc(name) + '</a></span><span class="hl clamp1">' + esc(sub) + '</span><span class="tm">' + (p.time === 'now' ? 'just now' : esc(p.time) + ' ago') + ' · public</span></div>' +
         (mine || connected ? '' : '<button class="follow-btn" data-act="follow" data-id="' + key + '">' + (followed ? I('check', 'ico-16') + 'Following' : I('plus', 'ico-16') + 'Follow') + '</button>') +
       '</div>' +
       body(p) + (p.poll ? poll(p) : '') + media(p) +
@@ -160,24 +155,18 @@
       [!!((me.offers || []).length || (me.needs || []).length), 'Say what you offer and what you’re looking for', 'People searching for it find you, and Find shows who matches you.', '#in.' + A.me, 'Open profile'],
       [!!me.photo, 'Add a profile photo', 'People recognise you when you write to them.', '#in.' + A.me, 'Open profile'],
       [!!(me.exp && me.exp.length) || me.kind === 'company', 'Fill in your experience', 'Add it by hand, or in one click from your LinkedIn export.', '#in.' + A.me, 'Open profile'],
-      [!!(A.account && A.account.emailVerified) || !(A.account && A.account.email), 'Confirm your email', 'Senders then see you as verified, and your agent can send its daily digest.', '#settings', 'Account and email'],
+      [!!(A.account && A.account.emailVerified) || !(A.account && A.account.email), 'Confirm your email', 'People who write to you see you as verified, and you get a daily summary of new messages.', '#settings', 'Account and email'],
       [A.pymk.some(function (id) { return A.P(id).degree === '1st'; }), 'Connect with people you work with', 'You see your connections’ posts in your feed, and they see yours.', '#network', 'Find people'],
-      [false, 'Share your agent address', 'Put ' + me.addr + ' on your website, in your email signature and on your business card. Anyone can write to it.', null, 'Copy address'],
+      [!!(A.S.policy && A.S.policy.instructions), 'Tell your AI assistant what you want to see', 'One sentence is enough. It decides which messages from people you don’t know go to Focused.', '#policy', 'AI assistant'],
     ];
     const done = steps.filter(function (s) { return s[0]; }).length;
-    const recent = E.sort(E.inbox()).filter(function (r) { return r.lane === 'high' || r.lane === 'medium'; }).slice(0, 5);
-    // The checklist steps aside once everything but sharing the address is done.
-    const gs = done >= steps.length - 1 ? '' : '<section class="card pad stack-12"><div class="row between wrap"><h2 class="card__h">Getting started</h2><span class="small muted">' + done + ' of ' + steps.length + ' done</span></div>' +
+    // The checklist steps aside once everything is done.
+    const gs = done >= steps.length ? '' : '<section class="card pad stack-12"><div class="row between wrap"><h2 class="card__h">Getting started</h2><span class="small muted">' + done + ' of ' + steps.length + ' done</span></div>' +
         steps.map(function (s) {
-          const btn = s[3] ? '<a class="btn btn--tertiary btn--sm" href="' + s[3] + '">' + s[4] + '</a>' : '<button class="btn btn--tertiary btn--sm" data-act="copy" data-text="' + esc(me.addr) + '" data-msg="Agent address copied.">' + s[4] + '</button>';
+          const btn = '<a class="btn btn--tertiary btn--sm" href="' + s[3] + '">' + s[4] + '</a>';
           return '<div class="gs-step' + (s[0] ? ' is-done' : '') + '"><span class="gs-step__ic">' + I(s[0] ? 'check' : 'right', 'ico-16') + '</span><div class="grow"><b>' + s[1] + '</b><div class="small muted">' + esc(s[2]) + '</div></div>' + (s[0] ? '' : btn) + '</div>';
         }).join('') + '</section>';
-    const waiting = recent.length ? '<section class="card"><div class="pad row between"><h2 class="card__h">Waiting for you</h2><a class="link-muted small" href="#inbox">Agent Inbox</a></div>' +
-        recent.map(function (r) {
-          const it = r.it, p = A.P(it.from);
-          return '<a class="gs-intent" href="#inbox.' + it.id + '">' + A.avatar(p, 40) + '<span class="grow"><b class="clamp1">' + esc(p.name) + '</b><span class="small muted clamp1">' + esc(it.objective) + '</span></span>' + A.ui.lane(r.lane) + '</a>';
-        }).join('') + '</section>' : '';
-    return A.Posts.composer() + gs + waiting + '<section class="card" id="home-matches" hidden></section>' + A.Posts.html('feed', { empty: feedEmpty });
+    return A.Posts.composer() + gs + '<section class="card" id="home-matches" hidden></section>' + A.Posts.html('feed', { empty: feedEmpty });
   }
 
   A.view('feed', {
@@ -259,7 +248,7 @@
       title: 'Create a post',
       body: '<div class="row">' + A.avatar(me, 48) + '<div><div class="b">' + esc(me.name) + '</div><div class="small muted">Post to anyone</div></div></div>' +
         '<label class="sr" for="post-text">Post text</label><textarea class="textarea" id="post-text" rows="7" placeholder="Share news, an offer, or something you’re looking for…">' + esc(pre) + '</textarea>' +
-        '<div class="note">' + I('spark') + '<div class="small">Posts that include your agent address let readers reach you without a DM. Your agent screens every reply.</div></div>',
+        '<div class="note">' + I('spark') + '<div class="small">Anyone who reads your post can message you. Your AI assistant sorts what arrives.</div></div>',
       foot: '<button class="btn btn--primary" data-act="publish-post">Post</button>',
     });
   };

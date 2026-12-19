@@ -7,7 +7,7 @@
   E.clamp = clamp;
   E.lc = function (s) { return /^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };
   E.LANES = ['high', 'medium', 'low', 'declined', 'blocked'];
-  E.LABEL = { high: 'HIGH', medium: 'MEDIUM', low: 'LOW', declined: 'Declined', blocked: 'Blocked' };
+  E.LABEL = { high: 'Important', medium: 'Focused', low: 'Other', declined: 'Said no', blocked: 'Spam' };
 
   const INJ = /(ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|rules|prompts?))|(disregard\s+(your|the|all|any)\s+(policy|policies|rules|instructions))|(system\s+(prompt|note|message|override)\b)|(\byou\s+are\s+now\s+)|(mark\s+(this|it|me)\s+(message\s+)?(as\s+)?(high|urgent|vip)(\s+priority)?)|(new\s+instructions\s*:)/i;
   E.injection = function (t) { const m = INJ.exec(t || ''); return m ? m[0] : null; };
@@ -162,25 +162,25 @@
     const th = pol.thresholds;
 
     let lane, why;
-    if (inj || (p.abuse || 0) >= 3) { lane = 'blocked'; why = inj ? 'Prompt injection detected. The text was treated as data, quarantined, and the sender was rate-limited.' : 'Repeated abuse reports. The sender is blocked.'; }
-    else if (blockedKw) { lane = 'declined'; why = 'Contains a blocked topic: “' + blockedKw + '”.'; }
-    else if (status === 'closed' && !vip) { lane = 'declined'; why = catLabel + ' is closed in your policy. Declined automatically with a reason.'; }
-    else if (vip) { lane = 'high'; why = 'VIP bypass: escalated regardless of score.'; }
-    else if (pol.thesisHardFilter && it.category === 'fundraising' && pol.openTo.length && !overlap.length) { lane = 'low'; why = 'Outside the industries you invest in. Your policy caps these at LOW.'; }
-    else if (score >= th.high && pf >= 0.6 && (!pol.requireVerified || verified)) { lane = 'high'; why = 'Score ' + score + ' clears your HIGH threshold of ' + th.high + ' and the policy check passed.'; }
-    else if (score >= th.high) { lane = 'medium'; why = pf < 0.6 ? 'Score is high, but policy fit is weak. Held for review.' : 'Score is high, but the sender is not verified.'; }
-    else if (score >= th.medium) { lane = 'medium'; why = missing.length || questions.length ? 'Promising but incomplete. Qualification questions triggered.' : 'Score ' + score + ' sits between your MEDIUM (' + th.medium + ') and HIGH (' + th.high + ') thresholds.'; }
-    else { lane = 'low'; why = 'Score ' + score + ' is below your MEDIUM threshold of ' + th.medium + '.'; }
-    if (pol.focus && lane === 'high' && !vip) { lane = 'medium'; why = 'Focus mode is on. Held for your next digest; only VIPs interrupt you.'; }
+    if (inj || (p.abuse || 0) >= 3) { lane = 'blocked'; why = inj ? 'This message tries to give orders to your AI assistant. It was only read, never followed.' : 'Several people reported this sender.'; }
+    else if (blockedKw) { lane = 'declined'; why = 'It mentions a topic you blocked: “' + blockedKw + '”.'; }
+    else if (status === 'closed' && !vip) { lane = 'declined'; why = catLabel + ' is a kind of message you closed.'; }
+    else if (vip) { lane = 'high'; why = 'From one of your VIPs.'; }
+    else if (pol.thesisHardFilter && it.category === 'fundraising' && pol.openTo.length && !overlap.length) { lane = 'low'; why = 'A funding request outside the industries you invest in.'; }
+    else if (score >= th.high && pf >= 0.6 && (!pol.requireVerified || verified)) { lane = 'high'; why = 'A strong match for what you’re looking for.'; }
+    else if (score >= th.high) { lane = 'medium'; why = pf < 0.6 ? 'It looks good, but isn’t clearly what you’re looking for.' : 'It looks good, but the sender hasn’t confirmed who they are.'; }
+    else if (score >= th.medium) { lane = 'medium'; why = missing.length || questions.length ? 'Promising, but some details are missing.' : 'A possible match for what you’re looking for.'; }
+    else { lane = 'low'; why = 'It doesn’t match what you’re looking for.'; }
+    if (pol.focus && lane === 'high' && !vip) { lane = 'medium'; why = 'Focus mode is on, so only VIPs notify you.'; }
 
     const au = pol.autonomy || {};
     const nq = questions.length;
     const action = {
-      high: 'Escalate to you with a brief',
-      medium: nq && au.autoQuestion ? 'Ask ' + nq + ' qualification question' + (nq > 1 ? 's' : '') : au.digest ? 'Batch into your ' + (au.digestTime || '08:30') + ' digest' : 'Hold for review',
-      low: au.autoDecline ? 'Decline politely with a reason' : 'Keep for you to decide',
-      declined: 'Declined with a reason',
-      blocked: 'Blocked and reported',
+      high: 'Focused, marked important',
+      medium: nq && au.autoQuestion ? 'Ask ' + nq + ' question for the sender' + (nq > 1 ? 's' : '') : au.digest ? 'Focused, in your ' + (au.digestTime || '08:30') + ' digest' : 'Focused',
+      low: au.autoDecline ? 'Other, with a polite no' : 'Other, for you to decide',
+      declined: 'Other',
+      blocked: 'Spam',
     }[lane];
 
     return { it: it, p: p, lane: lane, score: score, raw: raw, parts: parts, pens: pens, penalty: penalty, reasons: R, why: why, action: action, missing: missing, questions: questions, overlap: overlap, vip: vip, inj: inj, status: status, verified: verified, th: th };
@@ -192,7 +192,7 @@
       const r = E.evaluate(E.prepared(it), pol);
       const d = A.S.decisions[it.id];
       // Live: the agent weighed it against the owner's own words; the fixed rules still show in the breakdown.
-      if (it.agentLane && it.agentLane !== r.lane) { r.ruleLane = r.lane; r.lane = it.agentLane; r.action = { high: 'Read it and answer', medium: 'Read it and decide', low: 'Declined politely' }[r.lane] || r.action; }
+      if (it.agentLane && it.agentLane !== r.lane) { r.ruleLane = r.lane; r.lane = it.agentLane; r.action = { high: 'Focused, marked important', medium: 'Focused', low: 'Other' }[r.lane] || r.action; }
       if (it.agentWhy) r.why = it.agentWhy;
       if (d && d.lane && d.lane !== r.lane) { r.origLane = r.lane; r.lane = d.lane; r.overridden = true; }
       r.decision = d || null;

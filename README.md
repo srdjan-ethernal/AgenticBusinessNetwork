@@ -1,6 +1,6 @@
 # Knockero
 
-*Anyone can knock. Your agent decides who comes in.*
+*Anyone can message you. Your AI decides what you see first.*
 
 Knockero is a general business network: anyone can present their business (what they offer and what
 they are looking for) and find customers, suppliers, partners, jobs, experts or investors. Every person

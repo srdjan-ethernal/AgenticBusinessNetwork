@@ -246,6 +246,9 @@ namespace Agentic.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AFolder")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AId")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -255,6 +258,9 @@ namespace Agentic.Api.Migrations
 
                     b.Property<long>("AReadId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("BFolder")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("BId")
                         .IsRequired()
@@ -274,6 +280,9 @@ namespace Agentic.Api.Migrations
 
                     b.Property<DateTime>("LastAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("LastByAgent")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("LastFromId")
                         .IsRequired()
@@ -358,6 +367,9 @@ namespace Agentic.Api.Migrations
 
                     b.Property<DateTime>("At")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ByAgent")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("ById")
                         .HasColumnType("TEXT");
@@ -490,6 +502,9 @@ namespace Agentic.Api.Migrations
 
                     b.Property<string>("Geo")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("InThread")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Lane")
                         .IsRequired()

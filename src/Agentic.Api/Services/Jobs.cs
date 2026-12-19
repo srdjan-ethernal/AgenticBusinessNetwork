@@ -262,7 +262,7 @@ public sealed class Jobs(AgenticDb db, EmailOptions email, IAgentModel ai, IConf
         if (first)
             foreach (var a in await db.Members.Where(x => x.Email != null && x.EmailVerified && db.OrgAdmins.Any(o => o.OrgId == j.CompanyId && o.MemberId == x.Id)).ToListAsync())
                 db.Outbox.Add(Mail.Compose("application", a, email, "New application: " + j.Title, "Hi " + a.Name.Split(' ')[0] + ",",
-                    [m.Name + " applied for " + j.Title + ". Your agent compared the application with the requirements; the decision is yours."], ("See applications", Base + "/#job." + id),
+                    [m.Name + " applied for " + j.Title + ". Your AI assistant compared the application with the requirements; the decision is yours."], ("See applications", Base + "/#job." + id),
                     "You get one email when applications start waiting, not one per application."));
         await db.SaveChangesAsync();
         return null;

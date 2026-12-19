@@ -209,7 +209,7 @@
   P.composer = function () {
     const me = A.P(A.me);
     return '<div class="card composer"><div class="composer__top">' + av(Object.assign({ id: A.me }, me), 40) + '<button class="composer__input" data-act="lp-compose">' + (me.kind === 'company' ? 'Write a post as ' + esc(me.name) : 'Share news, an offer or a need') + '</button></div>' +
-      '<div class="composer__acts"><button class="composer__act" data-act="lp-compose" data-photo="1">' + I('image') + 'Photo</button><button class="composer__act" data-act="lp-compose">' + I('article') + 'Write</button><a class="btn btn--primary btn--sm" href="#send">' + I('spark', 'ico-16') + 'Knock on someone</a></div></div>';
+      '<div class="composer__acts"><button class="composer__act" data-act="lp-compose" data-photo="1">' + I('image') + 'Photo</button><button class="composer__act" data-act="lp-compose">' + I('article') + 'Write</button><a class="btn btn--primary btn--sm" href="#find">' + I('search', 'ico-16') + 'Find customers and suppliers</a></div></div>';
   };
   A.act['lp-compose'] = function (el) {
     const me = A.P(A.me);
@@ -383,7 +383,7 @@
   }
   P.notificationsPage = function () {
     return '<div class="page"><div class="scaffold">' +
-      '<aside class="rail hide-md"><div class="card pad stack-12"><div class="b">Your activity</div><p class="small muted">Invitations, likes and comments on your posts. Knocks from senders go to your Agent Inbox.</p><a class="link small" href="#inbox">Open Agent Inbox</a></div></aside>' +
+      '<aside class="rail hide-md"><div class="card pad stack-12"><div class="b">Your activity</div><p class="small muted">Invitations, likes and comments on your posts. Messages are in Messaging.</p><a class="link small" href="#messages">Open Messaging</a></div></aside>' +
       '<div class="main"><div class="card"><div class="pad row between"><h2 class="card__h">Notifications</h2></div><div id="notif-list">' + notesHtml(notes) + '</div>' +
       '</div></div><aside class="rail rail--right"><div class="sticky">' + A.ui.appFooter() + '</div></aside></div></div>';
   };

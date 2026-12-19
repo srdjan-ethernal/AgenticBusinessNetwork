@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Agentic.Api.Services;
 
-/// <summary>One "send" for everybody. To a connection the message arrives at once; to anyone else it goes to their
-/// agent, which passes it on, asks something, keeps it for the owner or declines it. While the agent has it, the
-/// sender talks to the agent in the same place where the conversation will be.</summary>
+/// <summary>One "send" for everybody: site, <c>/v1/messages</c> and MCP. Every message arrives in the conversation at once.
+/// When the two don't know each other yet, the recipient's AI assistant also reads it and sorts the conversation (focused,
+/// other, spam); if the owner allows it, it asks a question or says no in the same conversation, marked as the assistant.</summary>
 public sealed class Outreach(AgentCore core, Protocol protocol, Messaging messaging, Inbox inbox)
 {
     private AgenticDb Db => core.Db;
@@ -44,60 +44,54 @@ public sealed class Outreach(AgentCore core, Protocol protocol, Messaging messag
             return m is null ? (null, error) : (new Sent("delivered", m.Id, null, null, null), null);
         }
 
+        // Someone new: the message arrives, and the recipient's assistant reads it. Both or neither.
+        await using var tx = Db.Database.CurrentTransaction is null ? await Db.Database.BeginTransactionAsync() : null;
+        var (sent, sendError) = await messaging.Send(meId, otherId, t, actorId);
+        if (sent is null) return (null, sendError);
+        string intentId;
         if (await Latest(meId, otherId) is { } open && open.Status is null or "held")
         {
+            // A further message; when the assistant asked something, this is the answer.
             var view = await protocol.View(open, null);
             if (view.OpenQuestions.Count > 0)
             {
                 var (status, body) = await protocol.Answer(open, new AnswerSubmission { Answers = [new SubmissionAnswer { Type = view.OpenQuestions[0].Type, Value = t }] });
-                return status == 200 ? (Shape((SenderView)body), null) : (null, ((ProtocolError)body).Message);
+                if (status != 200) return (null, ((ProtocolError)body).Message);
             }
-            if (view.Status is not ("declined" or "rejected" or "closed"))
-                return (null, other.Name + "’s agent already has your message. You can write more when it answers.");
+            intentId = open.Id;
         }
+        else
         {
             var (status, body) = await protocol.Submit(TextIntent.Read(t, other.AgentAddress, core.Catalog, promotional), meId, viaMessage: true);
-            return status == 201 ? (Shape((SenderView)body), null) : (null, ((ProtocolError)body).Message);
+            if (status != 201) return (null, ((ProtocolError)body).Message);
+            intentId = ((SenderView)body).IntentId;
         }
+        if (tx is not null) await tx.CommitAsync();
+        return (new Sent("delivered", sent.Id, intentId, null, null, Protocol.Notice(other.Name)), null);
     }
 
-    private static Sent Shape(SenderView v) => new(v.Status == "accepted" ? "delivered" : v.Status, null, v.IntentId, v.DeclineReason, v.OpenQuestions.FirstOrDefault()?.Text, v.Notice);
+    public async Task<JsonObject?> Thread(string meId, string otherId, long? before, long? after) =>
+        await messaging.Thread(meId, otherId, before, after) is { } t ? System.Text.Json.JsonSerializer.SerializeToNode(t, Json.Web)!.AsObject() : null;
 
-    /// <summary>The conversation, plus what is still with the agent: mine (with its questions) or theirs (waiting for me).</summary>
-    public async Task<JsonObject?> Thread(string meId, string otherId, long? before, long? after)
-    {
-        if (await messaging.Thread(meId, otherId, before, after) is not { } thread) return null;
-        var o = System.Text.Json.JsonSerializer.SerializeToNode(thread, Json.Web)!.AsObject();
-        if ((bool)o["viaAgent"]! && await Latest(meId, otherId) is { } mine && mine.Status is not ("delivered" or "replied" or "scheduled" or "intro"))
-        {
-            var view = await protocol.View(mine, null);
-            o["agent"] = System.Text.Json.JsonSerializer.SerializeToNode(new
-            {
-                id = mine.Id, status = view.Status, notice = view.Notice, text = mine.Text, at = mine.ReceivedAt,
-                asks = view.OpenQuestions.Count > 0,
-                turns = view.Messages.Select(m => new { mine = m.From == "sender", kind = m.Kind, text = m.Text, at = m.At }),
-            }, Json.Web);
-            // While the agent is thinking or holding it, there is nothing to add.
-            if (view.OpenQuestions.Count == 0 && view.Status is "in_review" or "queued_for_digest" or "delivered") { o["canSend"] = false; o["why"] = null; }
-        }
-        if (await Waiting(meId, otherId) is { } theirs)
-            o["request"] = System.Text.Json.JsonSerializer.SerializeToNode(new { id = theirs.Id, theirs.ViaMessage, theirs.Objective, theirs.Text, lane = theirs.EffectiveLane, at = theirs.ReceivedAt, why = theirs.AgentWhy }, Json.Web);
-        return o;
-    }
-
-    /// <summary>Conversations, and messages of mine that are still with somebody's agent.</summary>
+    /// <summary>Conversations, and requests that arrived outside a conversation: from people without an account, or
+    /// written as a structured request. Those open in the request view.</summary>
     public async Task<List<object>> List(string me)
     {
         var list = await messaging.List(me);
         var open = await Db.Intents.AsNoTracking()
-            .Where(i => i.SenderId == me && i.ViaMessage && (i.Status == null || i.Status == "held" || i.Status == "declined") && i.ReceivedAt > DateTime.UtcNow.AddDays(-60)
-                && !Db.Conversations.Any(c => (c.AId == me && c.BId == i.RecipientId) || (c.BId == me && c.AId == i.RecipientId)))
-            .OrderByDescending(i => i.UpdatedAt).Take(100).ToListAsync();
-        foreach (var it in open.DistinctBy(i => i.RecipientId))
+            .Where(i => i.RecipientId == me && !i.ViaMessage && (i.Status == null || i.Status == "held") && i.ReceivedAt > DateTime.UtcNow.AddDays(-90))
+            .OrderByDescending(i => i.ReceivedAt).Take(100).ToListAsync();
+        foreach (var it in open)
         {
-            if (await Db.Members.FindAsync(it.RecipientId) is not { SuspendedAt: null } to) continue;
-            var view = await protocol.View(it, null);
-            list.Add(new { with = Companies.Card(to), last = it.Text.Length > 140 ? it.Text[..140] + "…" : it.Text, at = it.UpdatedAt, mine = true, unread = false, agent = view.Status });
+            var from = it.SenderId is null ? null : await Db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == it.SenderId && m.SuspendedAt == null);
+            if (it.SenderId is not null && from is null) continue;
+            if (from is not null && await Db.HiddenFrom(me).AnyAsync(x => x == from.Id)) continue;
+            var s = Messaging.Sorting(it);
+            list.Add(new
+            {
+                request = it.Id, with = from is null ? (object)new { id = Inbox.AnonId(it), name = it.SenderName, headline = it.SenderOrg ?? "Without a Knockero account", kind = "guest" } : Companies.Card(from),
+                last = it.Objective, at = it.ReceivedAt, mine = false, ai = false, unread = it.Status == null && s.Folder == "focused", folder = s.Folder, note = s.Note,
+            });
         }
         return list;
     }

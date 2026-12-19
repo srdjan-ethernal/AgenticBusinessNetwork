@@ -20,7 +20,7 @@ public sealed class AccountEmails(AgentCore core, EmailOptions email)
         var brand = core.Catalog.BrandName;
         Db.Outbox.Add(Mail.Compose("verify", m, email, "Confirm your email for " + brand,
             "Hi " + First(m) + ",",
-            ["Confirm that " + m.Email + " is your address. Senders then see you as a verified member, and your agent can send you its daily digest."],
+            ["Confirm that " + m.Email + " is your address. People who write to you then see you as a verified member, and you can get a daily summary of new messages."],
             ("Confirm my email", url),
             "The link works for 48 hours. If you didn’t create an account on " + brand + ", ignore this email."));
         await Db.SaveChangesAsync();

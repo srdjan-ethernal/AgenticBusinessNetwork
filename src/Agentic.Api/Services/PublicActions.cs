@@ -60,7 +60,8 @@ public sealed class PublicActions(AgentCore core, MemberDirectory directory, Out
         return (200, new
         {
             with = Person(other), can_send = t["canSend"]?.DeepClone(), via_agent = t["viaAgent"]?.DeepClone(), why_not = t["why"]?.DeepClone(),
-            with_their_agent = t["agent"]?.DeepClone(), waiting_for_you = t["request"]?.DeepClone(), messages = t["messages"]?.DeepClone(), more = t["more"]?.DeepClone(),
+            // Every message arrives; the folder and the assistant's note are for the person who received it.
+            folder = t["folder"]?.DeepClone(), assistant = t["ai"]?.DeepClone(), messages = t["messages"]?.DeepClone(), more = t["more"]?.DeepClone(),
         });
     }
 
@@ -71,7 +72,7 @@ public sealed class PublicActions(AgentCore core, MemberDirectory directory, Out
         return (200, new { ok = true });
     }
 
-    // ---------- sent: structured Knocks and messages that went through an agent ----------
+    // ---------- sent: structured requests and messages the recipient's assistant read ----------
 
     public async Task<(int, object)> Status(string me, string id) =>
         await protocol.FindForSender(id, null, me) is { } it ? (200, await protocol.View(it, null)) : Error(404, "not_found", "You sent nothing with that id.");

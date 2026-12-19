@@ -355,6 +355,8 @@ public sealed class Inbox(AgentCore core, Protocol protocol, Messaging messaging
         await Db.SaveChangesAsync();
         // An answer to a member carries on as a normal conversation.
         if (action is "reply" or "schedule" or "intro" && (text ?? (action == "schedule" ? it.StatusDetail : null)) is { } answer) await messaging.ContinueKnock(it, answer, actorId);
+        // A no to a plain message is said in the conversation too, by the owner.
+        else if (action == "decline" && it.ViaMessage && it.InThread) await messaging.ContinueKnock(it, text ?? "Thanks for reaching out. This isn’t a match right now.", actorId);
         return (true, null);
     }
 

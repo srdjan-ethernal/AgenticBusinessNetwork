@@ -75,7 +75,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         {
             sender = await Db.Members.FindAsync(senderMemberId);
             if (sender?.Id == recipient.Id) return (400, new ProtocolError("invalid_request", "You can’t send an intent to your own agent."));
-            if (sender is not null && await Db.BlockedBetween(sender.Id, recipient.Id)) return (403, new ProtocolError("blocked", recipient.Name + "’s agent doesn’t take Knocks from you."));
+            if (sender is not null && await Db.BlockedBetween(sender.Id, recipient.Id)) return (403, new ProtocolError("blocked", recipient.Name + "’s assistant doesn’t take Knocks from you."));
             if (sender is not null && await Limit(sender, recipient) is { } limit) return (429, new ProtocolError("too_many", limit));
         }
 
@@ -113,6 +113,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
             UpdatedAt = now,
             SenderTokenHash = AgentCore.HashToken(token),
             ViaMessage = viaMessage,
+            InThread = viaMessage,
             Promotional = req.Promotional || category == "sales",
         };
         it.SetEvidence(evidence);
@@ -138,7 +139,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         if (await Db.Intents.CountAsync(x => x.SenderId == sender.Id && x.ReceivedAt > now.AddDays(-1)) >= perDay) return "You reached " + perDay + " requests in 24 hours. Try again tomorrow.";
         string[] accepted = ["replied", "scheduled", "intro", "delivered"];
         var open = await Db.Intents.CountAsync(x => x.SenderId == sender.Id && x.RecipientId == recipient.Id && x.ReceivedAt > now.AddDays(-7) && (x.Status == null || !accepted.Contains(x.Status)));
-        return open >= PerRecipient ? "You’ve written to " + recipient.Name + "’s agent " + PerRecipient + " times this week without being accepted. Try again next week." : null;
+        return open >= PerRecipient ? "You’ve written to " + recipient.Name + " " + PerRecipient + " times this week without an answer. Try again next week." : null;
     }
 
     public async Task<Intent?> FindForSender(string id, string? token, string? senderMemberId)
@@ -158,7 +159,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         var answers = (req.Answers ?? []).Where(a => a.Type is not null && open.Any(q => q.Type == a.Type) && !string.IsNullOrWhiteSpace(a.Value)).ToList();
         if (answers.Count == 0) return (400, new ProtocolError("invalid_request", "Answer at least one open question. Use the question’s type."));
         if (answers.Select(a => PolicyEngine.DetectInjection(a.Value)).FirstOrDefault(x => x is not null) is { } inj)
-            return (422, new ProtocolError("rejected", "The answer contains instructions aimed at the recipient’s agent (“" + inj + "”). Remove them and try again."));
+            return (422, new ProtocolError("rejected", "The answer contains instructions aimed at the recipient’s AI assistant (“" + inj + "”). Remove them and try again."));
 
         var evidence = it.GetEvidence();
         foreach (var a in answers)
@@ -220,10 +221,8 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         if (it.AgentState == "pending") return ("in_review", null);
         return it.EffectiveLane switch
         {
-            Lanes.Blocked => ("rejected", "This intent was not delivered."),
-            Lanes.Declined => ("declined", senderReason),
-            // Nothing was declined until somebody says so, whatever the owner's setting is today.
-            Lanes.Low => declineText is null ? ("queued_for_digest", null) : ("declined", declineText),
+            // Everything reaches the recipient; the agent only sorts it. Nothing is declined until somebody says so.
+            Lanes.Blocked or Lanes.Declined or Lanes.Low => declineText is null ? ("queued_for_digest", null) : ("declined", declineText),
             Lanes.Medium => openQuestions > 0 ? ("qualifying", null) : ("queued_for_digest", null),
             _ => ("delivered", null),
         };
@@ -232,7 +231,7 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
     /// <summary>Senders are told at first contact that they deal with an AI and whose it is (EU AI Act, article 50).
     /// Part of every answer about something that goes through an agent, also over the API and MCP.</summary>
     public static string Notice(string name) =>
-        "You are dealing with " + name + "’s AI assistant, not with " + name + " in person. It reads the message first and can ask questions, pass it on or decline it automatically.";
+        "Your message reaches " + name + ". " + name + "’s AI assistant reads it too: it sorts it for " + name + " and may answer on their behalf. Answers from the assistant are marked as such.";
 
     public async Task<object?> AgentCard(string address)
     {
@@ -284,13 +283,13 @@ public sealed class Protocol(AgentCore core, Triage triage, IConfiguration confi
         if (ev.Lane == Lanes.Blocked) return "This intent was not delivered.";
         if (ev.Lane == Lanes.Declined)
             return ev.CategoryStatus == "closed" && !ev.Vip
-                ? catalog.CategoryLabel(category) + " is closed in the recipient’s policy."
-                : "It touches a topic the recipient does not accept.";
-        if (ev.Why.StartsWith("Outside your thesis", StringComparison.Ordinal)) return "It is outside the recipient’s current focus.";
+                ? catalog.CategoryLabel(category) + " isn’t something they take right now."
+                : "It touches a topic they don’t take.";
+        if (ev.Why.StartsWith("A funding request outside", StringComparison.Ordinal)) return "It is outside their current focus.";
         var hint = ev.Missing.Count > 0
             ? " Adding " + string.Join(", ", ev.Missing.Select(m => PolicyEngine.Lc(catalog.Evidence.TryGetValue(m, out var d) ? d.Label : m))) + " may help."
             : "";
-        return "It doesn’t match the recipient’s current priorities closely enough." + hint;
+        return "It isn’t a close enough match for them right now." + hint;
     }
 
     private string MapEvidenceType(string? type)

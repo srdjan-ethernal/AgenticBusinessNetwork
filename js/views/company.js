@@ -40,7 +40,7 @@
   A.act['co-create'] = function () {
     A.modal({
       title: 'Create a company page', wide: true,
-      body: '<div class="stack-16"><p class="small muted">The page gets its own agent and address, so customers, suppliers and partners can knock on the company. You manage it and can add other admins.</p>' +
+      body: '<div class="stack-16"><p class="small muted">The page gets its own inbox and AI assistant, so customers, suppliers and partners can message the company. You manage it and can add other admins.</p>' +
         '<div class="grid2"><div class="field"><label class="label" for="co-name">Company name</label><input class="input" id="co-name" maxlength="80" placeholder="e.g. Linen &amp; Co"></div>' +
         '<div class="field"><label class="label" for="co-web">Website <span class="muted">(optional)</span></label><input class="input" id="co-web" maxlength="200" placeholder="example.com" inputmode="url"></div></div>' +
         '<div class="field"><label class="label" for="co-tag">What the company does</label><input class="input" id="co-tag" maxlength="160" placeholder="e.g. Hotel and home textiles, made to order"></div>' +
@@ -92,12 +92,11 @@
       btns = (d.following ? '<button class="btn btn--secondary" data-act="co-follow" data-id="' + esc(id) + '" data-v="0">' + I('check', 'ico-20') + 'Following</button>'
           : '<button class="btn btn--primary" data-act="co-follow" data-id="' + esc(id) + '" data-v="1">' + I('plus', 'ico-20') + 'Follow</button>') +
         A.Messages.btn(id) +
-        '<a class="btn btn--tertiary" href="#send.' + esc(id) + '" title="A structured request: what you want, for whom, by when">' + I('spark', 'ico-20') + 'Knock</a>' +
         (d.admin ? '<button class="btn btn--tertiary" data-act="co-switch" data-id="' + esc(id) + '">Manage this page</button>' : '') +
         (!L.actingAs && !d.worksHere && d.employees ? '<button class="btn btn--tertiary" data-act="co-works" data-id="' + esc(id) + '">I work here</button>' : '');
     } else {
       btns = '<button class="btn btn--primary" data-act="co-follow-anon" data-id="' + esc(id) + '">' + I('plus', 'ico-20') + 'Follow</button>' +
-        '<a class="btn btn--secondary" href="#a.' + esc(id) + '">' + I('spark', 'ico-20') + 'Knock</a>';
+        '<a class="btn btn--secondary" href="#a.' + esc(id) + '">' + I('chat', 'ico-20') + 'Message</a>';
     }
     const staff = d.employees ? d.employees.length : null;
     return '<div class="card co-head">' +
@@ -121,7 +120,6 @@
       (d.website ? '<dt>Website</dt><dd>' + A.ui.siteLink(d.website) + '</dd>' : '') +
       ((d.topics || []).length ? '<dt>Industry</dt><dd>' + esc(d.topics.join(', ')) + '</dd>' : '') +
       (d.loc ? '<dt>Location</dt><dd>' + esc(d.loc) + '</dd>' : '') +
-      '<dt>Agent address</dt><dd class="mono">' + esc(d.addr || A.addrOf(d.id)) + '</dd>' +
       (d.followers != null ? '<dt>Followers</dt><dd>' + A.fmt(d.followers) + '</dd>' : '') +
       (d.employees ? '<dt>Employees on Knockero</dt><dd>' + d.employees.length + '</dd>' : '') + '</dl>' : '';
     return '<section class="card sec"><div class="sec__h"><h2>About</h2>' + (full ? '' : '<a class="link-muted small" href="#company.' + esc(d.id) + '.about">See all details</a>') + '</div>' + text + dl + '</section>';
@@ -160,9 +158,8 @@
       : tab === 'people' ? peopleCard(d, 0)
       : tab === 'admin' ? adminCard(d)
       : aboutCard(d, false) + A.ui.offersSec(d, mine) + A.ui.needsSec(d, mine) + postsCard(d, 3) + peopleCard(d, 5);
-    const addr = d.addr || A.addrOf(id);
     return '<div class="scaffold scaffold--mr"><div class="main">' + head(d, tab) + main + '</div>' +
-      '<aside class="rail rail--right"><div class="card pad stack-12"><h2 class="card__h">Reach ' + esc(d.name) + '</h2><div class="addr"><span>' + esc(addr) + '</span><button class="iconbtn" data-act="copy" data-text="' + esc(addr) + '" data-msg="Agent address copied." aria-label="Copy agent address">' + I('copy', 'ico-16') + '</button></div><p class="small muted">The company’s agent screens every request and passes the right ones to the team. Senders don’t need an account.</p></div>' +
+      '<aside class="rail rail--right"><div class="card pad stack-12"><h2 class="card__h">Reach ' + esc(d.name) + '</h2><p class="small muted">Anyone can message ' + esc(d.name) + ', with or without an account. The company’s AI assistant sorts what arrives for the team.</p><a class="btn btn--secondary btn--sm" href="#a.' + esc(d.id) + '" style="align-self:flex-start">' + I('chat', 'ico-16') + 'Message</a></div>' +
         '<div class="card pad stack-12"><h2 class="card__h">Page link</h2><div class="addr"><span>' + esc(pageUrl(id).replace(/^https?:\/\//, '')) + '</span><button class="iconbtn" data-act="copy" data-text="' + esc(pageUrl(id)) + '" data-msg="Page link copied." aria-label="Copy page link">' + I('copy', 'ico-16') + '</button></div><p class="small muted">Put it on your website and in your email signature. It opens without an account.</p></div>' +
         (A.S.signedIn ? '' : '<div class="card pad stack-12"><b>Join Knockero</b><p class="small muted">Follow ' + esc(d.name) + ', see its posts in your feed and find what you need.</p><a class="btn btn--primary btn--sm" href="#join" style="align-self:flex-start">Join now</a></div>') +
         '<div class="sticky">' + A.ui.appFooter() + '</div></aside></div>';

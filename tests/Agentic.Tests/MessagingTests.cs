@@ -39,15 +39,16 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task Connections_talk_and_strangers_go_through_the_agent()
+    public async Task Connections_talk_and_messages_from_strangers_arrive_too()
     {
         var (ana, anaId, _) = await Person("ana@dm.example", "Ana Dm");
         var (bob, bobId, _) = await Person("bob@dm.example", "Bob Dm");
-        var (eve, _, _) = await Person("eve@dm.example", "Eve Dm");
+        var (eve, eveId, _) = await Person("eve@dm.example", "Eve Dm");
 
         Assert.Equal(HttpStatusCode.Created, (await Write(eve, bobId, "Hi, buy my leads")).StatusCode);
-        Assert.Equal(0, await Unread(bob));                      // it is with Bob's agent, not in his messages
-        Assert.NotNull((await Thread(eve, bobId))["agent"]);
+        Assert.Equal(1, await Unread(bob));                      // it arrived; Bob's assistant only sorted it
+        Assert.True((bool)(await Thread(eve, bobId))["viaAgent"]!);
+        (await bob.PostAsync($"/api/messages/with/{eveId}/read", null)).EnsureSuccessStatusCode();
 
         await Connect(ana, anaId, bob, bobId);
         Assert.Equal(HttpStatusCode.Created, (await Write(ana, bobId, "Lunch on Friday?")).StatusCode);
@@ -68,7 +69,7 @@ public sealed class MessagingTests(AccountMailFactory factory) : IClassFixture<A
         Assert.True((bool)list![0]!["unread"]!);
 
         // Nobody else can see it, and blank or huge messages are refused.
-        Assert.DoesNotContain((await eve.GetFromJsonAsync<JsonArray>("/api/messages"))!, c => c!["agent"] is null);
+        Assert.Equal(bobId, (string)(await eve.GetFromJsonAsync<JsonArray>("/api/messages"))!.Single()!["with"]!["id"]!);
         Assert.Equal(HttpStatusCode.BadRequest, (await Write(ana, bobId, "   ")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Write(ana, bobId, new string('x', 4001))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/messages")).StatusCode);

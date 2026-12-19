@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Agentic.Api.Services;
 
-/// <summary>What the recipient's agent does with something that arrived: pass it on, ask, keep it for the owner,
-/// or decline. Anyone may send; this is where it is decided what gets through.
+/// <summary>What the recipient's AI assistant does with something that arrived. Everything reaches the owner; the assistant
+/// sorts it (the lane becomes focused, other or spam in Messages) and, only when the owner allows it, asks a question or
+/// says no in the conversation.
 /// The fixed rules (closed categories, blocked topics, injection, required verification, focus mode) always win.
 /// Within them the language model, when there is one, weighs the message against the owner's own instructions.</summary>
 public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
@@ -17,8 +18,8 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
     public async Task Run(Intent it, PolicyDocument pol, Evaluation ev, bool answered)
     {
         it.AgentLane = null; it.AgentWhy = null; it.AgentState = null;
-        if (ev.Lane == Lanes.Blocked) { /* never delivered, nothing is said */ }
-        else if (ev.Lane == Lanes.Declined) Decline(it, ev.Why, Reason(it, ev), answered);
+        if (ev.Lane == Lanes.Blocked) { /* spam: sorted, nothing is said */ }
+        else if (ev.Lane == Lanes.Declined) { if (pol.Autonomy.AutoDecline) await Decline(it, ev.Why, Reason(it, ev), answered); }
         else if (WantsModel(it, pol, ev, answered)) { it.AgentState = "pending"; return; }
         else await ByRules(it, pol, ev, answered);
         Briefs.Queue(it, ev, ai);
@@ -41,7 +42,7 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
         if (it.ViaMessage && it.Category == "other" && ev.Lane == Lanes.Low)
         {
             it.AgentLane = Lanes.Medium;
-            it.AgentWhy = "Your agent couldn’t tell what this is about, so it kept it for you.";
+            it.AgentWhy = "Your AI assistant couldn’t tell what this is about, so it kept it in Focused for you.";
         }
         else if (ev.Lane == Lanes.High) await Accept(it, pol);
         else if (ev.Lane == Lanes.Medium && au.AutoQuestion && ev.Questions.Count > 0)
@@ -49,7 +50,7 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
             if (it.ViaMessage)
             {
                 var asked = it.GetAsked();
-                if (asked.Count < MaxQuestions && ev.Questions.FirstOrDefault(q => asked.All(a => a.Type != q.Type)) is { } q) Ask(it, q);
+                if (asked.Count < MaxQuestions && ev.Questions.FirstOrDefault(q => asked.All(a => a.Type != q.Type)) is { } q) await Ask(it, q);
             }
             else if (!answered)
             {
@@ -57,7 +58,7 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
                 foreach (var q in ev.Questions) core.Say(it, "agent", "question", q.Q, q.Type);
             }
         }
-        else if (ev.Lane == Lanes.Low && au.AutoDecline) Decline(it, ev.Why, Reason(it, ev), answered);
+        else if (ev.Lane == Lanes.Low && au.AutoDecline) await Decline(it, ev.Why, Reason(it, ev), answered);
     }
 
     /// <summary>The decision with the model's reading of it. The model can't lift what the rules hold back.</summary>
@@ -75,11 +76,11 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
                 it.AgentLane = Lanes.Medium;
                 // Free questions share the "context" evidence type; number them so that each can be answered.
                 var n = it.GetAsked().Count;
-                Ask(it, new Question(n == 0 ? "context" : "context_" + (n + 1), v.Question));
+                await Ask(it, new Question(n == 0 ? "context" : "context_" + (n + 1), v.Question));
                 break;
             case "decline":
                 it.AgentLane = Lanes.Low;
-                if (au.AutoDecline) Decline(it, v.Why, SafeReason(v.Reason), it.Answered);
+                if (au.AutoDecline) await Decline(it, v.Why, SafeReason(v.Reason), it.Answered);
                 break;
             default:
                 it.AgentLane = Lanes.Medium;
@@ -88,13 +89,14 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
         core.Log(it, it.AgentLane!, ev.Score, "Agent: " + v.Decision, v.Why, pol.Version, "agent");
     }
 
-    private void Ask(Intent it, Question q)
+    private async Task Ask(Intent it, Question q)
     {
         core.SetAsked(it, it.GetAsked().Append(q));
         core.Say(it, "agent", "question", q.Q, q.Type);
+        await messaging.AgentSays(it, q.Q);
     }
 
-    /// <summary>Accepted plain messages from members go straight to Messages; a structured Knock waits for the owner's answer.</summary>
+    /// <summary>A plain message is in Messages already; accepting marks it as one the owner wants. A structured request waits for the owner's answer.</summary>
     private async Task Accept(Intent it, PolicyDocument pol)
     {
         if (!it.ViaMessage || !pol.Autonomy.AutoAccept) return;
@@ -109,11 +111,13 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
         if (tx is not null) await tx.CommitAsync();
     }
 
-    private void Decline(Intent it, string why, string reason, bool answered)
+    private async Task Decline(Intent it, string why, string reason, bool answered)
     {
         it.Status = "declined";
         it.StatusDetail = "Declined automatically: " + why;
-        core.Say(it, "agent", "decline", (answered ? "Thanks for the answers. This still isn’t a match. " : "Thanks for reaching out. ") + reason);
+        var text = (answered ? "Thanks for the answers. This still isn’t a match. " : "Thanks for reaching out. ") + reason;
+        core.Say(it, "agent", "decline", text);
+        await messaging.AgentSays(it, text);
     }
 
     private string Reason(Intent it, Evaluation ev) => Protocol.SenderReason(core.Catalog, ev, it.Category);
@@ -160,7 +164,7 @@ public sealed class Triage(AgentCore core, IAgentModel ai, Messaging messaging)
                 var pol = await core.PolicyFor(it.RecipientId);
                 var ev = await core.Evaluate(it, pol);
                 if (ev.Lane == Lanes.Blocked) { }
-                else if (ev.Lane == Lanes.Declined) Decline(it, ev.Why, Reason(it, ev), it.Answered);
+                else if (ev.Lane == Lanes.Declined) { if (pol.Autonomy.AutoDecline) await Decline(it, ev.Why, Reason(it, ev), it.Answered); }
                 else if (verdict is null) await ByRules(it, pol, ev, it.Answered);
                 else await ByModel(it, pol, ev, verdict);
                 Briefs.Queue(it, ev, ai);

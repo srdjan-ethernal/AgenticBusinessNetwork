@@ -18,7 +18,7 @@
       '</div></div>' +
       (c.why && !WEAK[c.why] ? '<div class="find-why">' + I('target', 'ico-16') + esc(c.why) + '</div>' : '') +
       list('Offers:', c.offers) + list('Looking for:', c.needs) +
-      '<div class="row wrap" style="gap:8px;margin-top:auto">' + (A.live ? A.Messages.btn(c.id, 'sm', 'btn--primary') : '<a class="btn btn--primary btn--sm" href="#send.' + esc(c.id) + '">' + I('spark', 'ico-16') + 'Knock</a>') + '<a class="btn btn--tertiary btn--sm" href="' + href + '">' + (c.kind === 'company' ? 'View page' : 'View profile') + '</a></div>' +
+      '<div class="row wrap" style="gap:8px;margin-top:auto">' + (A.live ? A.Messages.btn(c.id, 'sm', 'btn--primary') : '<a class="btn btn--primary btn--sm" href="#send.' + esc(c.id) + '">' + I('chat', 'ico-16') + 'Message</a>') + '<a class="btn btn--tertiary btn--sm" href="' + href + '">' + (c.kind === 'company' ? 'View page' : 'View profile') + '</a></div>' +
       '</div>';
   }
   function grid(list) { return '<div class="find-grid">' + list.map(card).join('') + '</div>'; }

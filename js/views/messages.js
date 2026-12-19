@@ -1,11 +1,13 @@
-/* Direct messages (live mode): #messages and #messages.<memberId>. Anyone can write to anyone. Between connections
-   a message arrives at once; otherwise the recipient's agent reads it first, and the sender talks to the agent here
-   until it passes the message on. New messages are fetched every few seconds. */
+/* Messaging (live mode): #messages and #messages.<memberId>. Anyone can write to anyone and every message arrives.
+   When the two don't know each other yet, the recipient's AI assistant also reads it and sorts the conversation into
+   Focused, Other or Spam, with a short note why; the owner can move it. The assistant writes in the conversation only
+   when the owner lets it, and then it is marked as the assistant. New messages are fetched every few seconds. */
 (function (A) {
   const esc = A.esc, I = A.icon;
   const M = (A.Messages = {});
   let list = null;        // conversations, newest first
-  let cur = null;         // { id, with, canSend, why, viaAgent, agent, request, knock, blocked, more, messages }
+  let cur = null;         // { id, with, canSend, why, viaAgent, folder, ai, knock, blocked, more, messages }
+  let tab = 'focused';    // which folder the list shows
   const drafts = {};
   const call = function (m, u, b) { return A.Live.call(m, u, b); };
   const path = function (id) { return 'api/messages/with/' + encodeURIComponent(id); };
@@ -13,14 +15,14 @@
 
   M.reset = function () { list = null; cur = null; };
 
-  /** "Message" works for everyone: the recipient's agent decides when the two don't know each other. */
+  /** "Message" works for everyone: it always arrives, and the recipient's AI assistant sorts it. */
   M.btn = function (id, size, cls) {
     if (!A.live || !A.S.signedIn || id === A.me) return '';
     return '<a class="btn ' + (cls || 'btn--secondary') + (size === 'sm' ? ' btn--sm' : '') + '" href="#messages.' + esc(id) + '">' + I('chat', size === 'sm' ? 'ico-16' : 'ico-20') + 'Message</a>';
   };
 
-  // What the list says about a message that is still with somebody's agent.
-  const WITH_AGENT = { in_review: 'Their AI agent is reading it', qualifying: 'Their AI agent has a question', queued_for_digest: 'Waiting for them', declined: 'Declined', closed: 'Closed', rejected: 'Not delivered' };
+  const FOLDERS = [['focused', 'Focused'], ['other', 'Other'], ['spam', 'Spam']];
+  const FOLDER = { focused: 'Focused', other: 'Other', spam: 'Spam' };
 
   function date(iso) { const s = String(iso); return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z'); }
   function stamp(iso) {
@@ -30,33 +32,36 @@
   }
 
   // ---------- conversation list ----------
-  /** Messages from people I don't know yet that my agent kept for me. */
-  function requests() {
-    return A.Engine.inbox().filter(function (r) { return r.it.viaMessage && !r.it.agentPending && (!r.decision || !r.decision.status || r.decision.status === 'held') && (r.lane === 'high' || r.lane === 'medium'); });
+  function inTab(c) { return (c.folder || 'focused') === tab; }
+  function tabsHtml() {
+    return '<div class="dm-tabs" role="tablist" aria-label="Folders">' + FOLDERS.map(function (f) {
+      const n = (list || []).filter(function (c) { return (c.folder || 'focused') === f[0] && c.unread; }).length;
+      return '<button class="dm-tab' + (tab === f[0] ? ' is-on' : '') + '" role="tab" aria-selected="' + (tab === f[0]) + '" data-act="dm-tab" data-k="' + f[0] + '">' + f[1] + (n ? ' <span class="dm-tab__n">' + n + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
   }
-  function requestsHtml() {
-    const rs = requests();
-    if (!rs.length) return '';
-    return '<div class="dm-side__s">Kept for you by your agent (' + rs.length + ')</div>' + rs.map(function (r) {
-      const id = r.it.from, on = cur && cur.id === id;
-      return '<a class="dm-item' + (on ? ' is-sel' : '') + '" href="#messages.' + esc(id) + '"' + (on ? ' aria-current="true"' : '') + '>' + A.avatar(r.p, 44) + '<span class="grow"><b class="clamp1" style="display:block">' + esc(r.p.name) + '</b><span class="small clamp1 dm-item__t">' + esc(r.it.text) + '</span></span></a>';
-    }).join('') + (list && list.length ? '<div class="dm-side__s">Conversations</div>' : '');
-  }
+  const EMPTY = {
+    focused: 'No conversations yet. Open anyone’s profile and choose “Message”. It always arrives; if you don’t know each other, their AI assistant also reads it.',
+    other: 'Nothing here. Your AI assistant puts messages that don’t match what you’re looking for here, so they don’t crowd Focused.',
+    spam: 'No spam. Messages that look like spam, or try to trick your AI assistant, land here. Nothing is deleted.',
+  };
   function listHtml() {
     if (!list) return '<p class="pad muted small">Loading…</p>';
-    return requestsHtml() + convHtml();
-  }
-  function convHtml() {
-    if (!list.length && requests().length) return '';
-    if (!list.length) return '<p class="pad muted small">No conversations yet. Open anyone’s profile and choose “Message”. If you don’t know each other, their AI agent reads it first.</p>';
-    return list.map(function (c) {
-      const on = cur && cur.id === c.with.id;
-      return '<a class="dm-item' + (on ? ' is-sel' : '') + (c.unread ? ' is-unread' : '') + '" href="#messages.' + esc(c.with.id) + '"' + (on ? ' aria-current="true"' : '') + '>' + A.avatar(c.with, 44) +
+    const rows = list.filter(inTab);
+    if (!rows.length) return '<p class="pad muted small">' + EMPTY[tab] + '</p>';
+    return rows.map(function (c) {
+      const on = !c.request && cur && cur.id === c.with.id, href = c.request ? '#inbox.' + esc(c.request) : '#messages.' + esc(c.with.id);
+      const who = c.mine ? (c.ai ? 'Your AI assistant: ' : 'You: ') : '';
+      return '<a class="dm-item' + (on ? ' is-sel' : '') + (c.unread ? ' is-unread' : '') + '" href="' + href + '"' + (on ? ' aria-current="true"' : '') + '>' + A.avatar(c.with, 44) +
         '<span class="grow"><span class="row between" style="gap:8px"><b class="clamp1">' + esc(c.with.name) + '</b><span class="small muted" style="white-space:nowrap">' + A.Posts.when(c.at) + '</span></span>' +
-        '<span class="small clamp1 dm-item__t">' + (c.mine ? 'You: ' : '') + esc(c.last) + '</span>' + (c.agent ? '<span class="dm-item__a small' + (c.agent === 'qualifying' ? ' is-ask' : '') + '">' + I('spark', 'ico-16') + esc(WITH_AGENT[c.agent] || 'With their agent') + '</span>' : '') + '</span>' + (c.unread ? '<span class="dm-dot"><span class="sr">Unread</span></span>' : '') + '</a>';
+        '<span class="small clamp1 dm-item__t">' + who + esc(c.last) + '</span>' + (c.note ? '<span class="dm-item__a small">' + I('spark', 'ico-16') + '<span class="clamp1">' + esc(c.note) + '</span></span>' : '') + '</span>' + (c.unread ? '<span class="dm-dot"><span class="sr">Unread</span></span>' : '') + '</a>';
     }).join('');
   }
-  function paintList() { const el = document.getElementById('dm-list'); if (el) el.innerHTML = listHtml(); }
+  A.act['dm-tab'] = function (el) { tab = el.dataset.k; paintList(); };
+  function paintList() {
+    const el = document.getElementById('dm-list'), t = document.getElementById('dm-tabs');
+    if (el) el.innerHTML = listHtml();
+    if (t) t.innerHTML = tabsHtml();
+  }
   function rowOf(id) { return (list || []).filter(function (c) { return c.with.id === id; })[0]; }
   function loadList() {
     return call('GET', 'api/messages').then(function (l) {
@@ -67,47 +72,45 @@
   }
 
   // ---------- one conversation ----------
-  function bubbles() {
+  function nick(w) { return w.kind === 'company' ? w.name : w.name.split(' ')[0]; }
+  function bubbles(w) {
     let last = null;
     return cur.messages.map(function (m) {
-      const next = last && last.mine === m.mine && date(m.at) - date(last.at) < 5 * 60000;
+      const next = last && last.mine === m.mine && last.ai === m.ai && date(m.at) - date(last.at) < 5 * 60000;
       last = m;
-      return '<div class="dm' + (m.mine ? ' dm--me' : '') + (next ? ' dm--next' : '') + '"><div class="dm__t">' + A.Posts.rich(m.text) + '</div><div class="dm__at">' + stamp(m.at) + '</div></div>';
+      const who = m.ai ? '<div class="dm__who">' + I('spark', 'ico-16') + (m.mine ? 'Your AI assistant' : esc(nick(w)) + '’s AI assistant') + '</div>' : '';
+      return '<div class="dm' + (m.mine ? ' dm--me' : '') + (m.ai ? ' dm--agent' : '') + (next ? ' dm--next' : '') + '">' + (next ? '' : who) + '<div class="dm__t">' + A.Posts.rich(m.text) + '</div><div class="dm__at">' + stamp(m.at) + '</div></div>';
     }).join('');
   }
-  function nick(w) { return w.kind === 'company' ? w.name : w.name.split(' ')[0]; }
-  function bubble(mine, text, at, who) {
-    return '<div class="dm' + (mine ? ' dm--me' : ' dm--agent') + '">' + (who ? '<div class="dm__who">' + I('spark', 'ico-16') + esc(who) + '</div>' : '') +
-      '<div class="dm__t">' + A.Posts.rich(text) + '</div><div class="dm__at">' + stamp(at) + '</div></div>';
+  /** What my AI assistant made of a conversation with someone I don't know yet, and what I can do about it. */
+  function aiHtml(a, w) {
+    const n = nick(w), others = FOLDERS.filter(function (f) { return f[0] !== cur.folder; });
+    if (a.reading) return '<div class="dm-ai">' + I('spark', 'ico-20') + '<div class="grow small"><b>Your AI assistant is reading this…</b></div></div>';
+    return '<div class="dm-ai"><div class="row-top">' + I('spark', 'ico-20') + '<div class="grow stack-4"><div class="row wrap" style="gap:6px"><b>Your AI assistant</b><span class="ct-st ct-st--' + (cur.folder === 'focused' ? 'high' : cur.folder === 'spam' ? 'muted' : 'accent') + '">' + FOLDER[cur.folder] + (cur.mineFolder ? ' · moved by you' : '') + '</span></div>' +
+        '<span class="small">' + esc(a.note) + '</span>' + (a.nextStep ? '<span class="small muted"><b>Suggested:</b> ' + esc(a.nextStep) + '</span>' : '') + '</div></div>' +
+      (cur.folder === 'spam' ? '' : '<div class="row wrap" style="gap:6px">' + (a.draft ? '<button class="btn btn--secondary btn--sm" data-act="dm-quick" data-k="draft">' + I('spark', 'ico-16') + 'Use suggested reply</button>' : '') +
+        '<button class="btn btn--tertiary btn--sm" data-act="dm-quick" data-k="yes">Interested</button><button class="btn btn--tertiary btn--sm" data-act="dm-quick" data-k="no">Not right now</button></div>') +
+      '<div class="row wrap small muted" style="gap:6px">Move to' + others.map(function (f) { return '<button class="btn btn--tertiary btn--sm" data-act="dm-move" data-k="' + f[0] + '">' + f[1] + '</button>'; }).join('') +
+        (cur.mineFolder ? '<button class="btn btn--tertiary btn--sm" data-act="dm-move" data-k="">Let my assistant sort it</button>' : '') +
+        (a.intentId ? '<a class="link" href="#inbox.' + esc(a.intentId) + '" style="margin-left:auto">What your assistant found</a>' : '') + '</div>' +
+      (cur.folder === 'focused' ? '' : '<p class="small muted" style="margin:0">' + esc(n) + ' doesn’t see where you keep this.</p>') + '</div>';
   }
-  /** My message while it is with their agent: what I wrote, what the agent asked, and where it stands. */
-  function agentHtml(a, w) {
-    const n = esc(nick(w)), agent = nick(w) + '’s AI agent';
-    const note = {
-      in_review: I('clock', 'ico-16') + '<span>' + esc(agent) + ' is reading your message.</span>',
-      queued_for_digest: I('clock', 'ico-16') + '<span>' + esc(agent) + ' kept your message for ' + n + ' to decide. The answer will appear here.</span>',
-      qualifying: I('info', 'ico-16') + '<span>Answer below. ' + n + ' sees your message when the agent passes it on.</span>',
-      declined: I('info', 'ico-16') + '<span>' + n + ' didn’t get this message. You can write again if something changes.</span>',
-      rejected: I('warn', 'ico-16') + '<span>This message was not delivered.</span>',
-    }[a.status] || '';
-    return bubble(true, a.text, a.at) + '<div class="dm-note small">' + I('spark', 'ico-16') + '<span>' + esc(a.notice || agent + ' answers here until ' + nick(w) + ' does.') + '</span></div>' + a.turns.map(function (t) { return bubble(t.mine, t.text, t.at, t.mine ? '' : agent); }).join('') +
-      (note ? '<div class="dm-note small">' + note + '</div>' : '');
-  }
-  /** Something they sent that waits for my decision. Writing back accepts it. */
-  function requestHtml(r, w) {
-    const n = esc(nick(w));
-    return (r.viaMessage ? bubble(false, r.text, r.at).replace('dm--agent', '') : '') +
-      '<div class="dm-req"><div class="row-top">' + I('spark', 'ico-20') + '<div class="grow stack-4"><b>' + (r.viaMessage ? n + ' isn’t in your network yet' : n + ' knocked: ' + esc(r.objective)) + '</b><span class="small muted">' +
-        esc(r.why || 'Your agent kept this for you to decide.') + ' Writing back accepts it. ' + n + ' doesn’t see that you opened it.</span></div></div>' +
-      '<div class="row wrap">' + (r.viaMessage ? '<button class="btn btn--primary btn--sm" data-act="dm-decide" data-v="accept" data-id="' + esc(r.id) + '">Accept</button>' : '') +
-        '<button class="btn btn--secondary btn--sm" data-act="dm-decide" data-v="decline" data-id="' + esc(r.id) + '">Decline</button><a class="btn btn--tertiary btn--sm" href="#inbox.' + esc(r.id) + '">See what your agent found</a></div></div>';
-  }
-  A.act['dm-decide'] = function (el) {
-    const id = cur && cur.id, accept = el.dataset.v === 'accept';
+  const QUICK = {
+    yes: function (n) { return 'Hi ' + n + ', thanks for reaching out. This is interesting. Tell me more?'; },
+    no: function (n) { return 'Hi ' + n + ', thanks for your message. It isn’t a fit for me right now, but I appreciate you reaching out.'; },
+  };
+  A.act['dm-quick'] = function (el) {
+    const t = document.getElementById('dm-text');
+    if (!t || !cur || !cur.with) return;
+    t.value = el.dataset.k === 'draft' ? cur.ai.draft : QUICK[el.dataset.k](nick(cur.with));
+    drafts[cur.id] = t.value; grow(t); t.focus();
+  };
+  A.act['dm-move'] = function (el) {
+    const id = cur && cur.id, folder = el.dataset.k || null;
     el.disabled = true;
-    A.Live.intent(el.dataset.id, 'action', { action: el.dataset.v }).then(function () {
-      A.updateBadges();
-      A.toast(accept ? 'Accepted. You can now write to each other.' : 'Declined. They get a polite answer from your agent.', accept ? '' : 'info');
+    call('POST', path(id) + '/folder', { folder: folder }).then(function (r) {
+      A.social.messages = r.unread; A.updateBadges();
+      A.toast(folder ? 'Moved to ' + FOLDER[folder] + '.' : 'Your AI assistant sorts it again.');
       loadList();
       if (cur && cur.id === id) open(id);
     }, function (e) { el.disabled = false; A.toast(esc(e.message), 'warn'); });
@@ -117,24 +120,26 @@
     if (!cur) return '<div class="dm-empty muted">' + I('chat') + '<p>Choose a conversation.</p></div>';
     if (cur.error) return '<div class="dm-empty muted"><p>' + esc(cur.error) + '</p></div>';
     if (!cur.with) return '<div class="dm-empty muted"><p>Loading…</p></div>';
-    const w = cur.with;
+    const w = cur.with, n = esc(nick(w));
     const head = '<div class="dm-hd"><a class="iconbtn back-sm" href="#messages" aria-label="All conversations">' + I('left', 'ico-20') + '</a><a href="' + prof(w) + '" aria-label="' + esc(w.name) + '">' + A.avatar(w, 40) + '</a><div class="grow"><a class="b" href="' + prof(w) + '" style="color:var(--fg)">' + esc(w.name) + '</a><div class="small muted clamp1">' + esc(w.headline) + '</div></div>' +
       (A.ui.memberMenu ? A.ui.memberMenu(w) : '') + '</div>';
-    const knock = cur.knock ? '<a class="dm-knock small" href="#inbox.' + esc(cur.knock.id) + '">' + I('spark', 'ico-16') + '<span>' + (cur.knock.mine ? 'You knocked' : esc(w.name.split(' ')[0]) + ' knocked') + ': ' + esc(cur.knock.objective) + '</span></a>' : '';
+    const knock = cur.knock ? '<a class="dm-knock small" href="#inbox.' + esc(cur.knock.id) + '">' + I('spark', 'ico-16') + '<span>' + (cur.knock.mine ? 'Your request' : n + '’s request') + ': ' + esc(cur.knock.objective) + '</span></a>' : '';
+    // The sender, writing to someone new: it arrives, and their assistant reads it too.
+    const intro = cur.viaAgent && !cur.ai
+      ? (cur.messages.length ? '<div class="dm-note small">' + I('spark', 'ico-16') + '<span>' + n + ' gets your messages. ' + n + '’s AI assistant reads them too and may answer for them. You can send up to three until ' + n + ' answers.</span></div>'
+        : '<div class="dm-intro">' + I('chat') + '<b>Your message goes straight to ' + n + '</b><p class="small muted">You aren’t connected yet, so ' + n + '’s AI assistant reads it too: it sorts it for ' + n + ' and may answer on their behalf. Say who you are and what you’d like.' + (A.Live.aiShares ? ' It uses Google’s free AI plan, so leave out anything confidential.' : '') + '</p></div>')
+      : '';
     const body = '<div class="dm-log" id="dm-log" role="log" aria-live="polite" aria-label="Messages with ' + esc(w.name) + '">' +
+      (cur.ai ? aiHtml(cur.ai, w) : '') +
       (cur.more ? '<button class="btn btn--tertiary btn--sm" data-act="dm-older" style="align-self:center">Show earlier messages</button>' : '') + knock +
-      (cur.messages.length ? bubbles() : '') + (cur.agent ? agentHtml(cur.agent, w) : '') + (cur.request ? requestHtml(cur.request, w) : '') +
-      (cur.messages.length || cur.agent || cur.request || !cur.canSend ? '' : cur.viaAgent
-        ? '<div class="dm-intro">' + I('spark') + '<b>' + esc(nick(w)) + '’s AI agent reads this first</b><p class="small muted">You aren’t connected yet, so an AI answers here before ' + esc(nick(w)) + ' does. Say who you are and what you want: the agent passes it on, asks you something, or tells you why not.' + (A.Live.aiShares ? ' It uses Google’s free AI plan, so leave out anything confidential.' : '') + '</p><a class="link small" href="#a.' + esc(w.id) + '">What ' + esc(nick(w)) + '’s agent accepts</a></div>'
-        : '<p class="small muted" style="margin:auto;text-align:center">Say hello to ' + esc(nick(w)) + '.</p>') + '</div>';
-    const asks = cur.agent && cur.agent.asks;
-    const fresh = cur.viaAgent && !cur.request && !asks && (!cur.agent || cur.agent.status === 'declined');
+      (cur.messages.length ? bubbles(w) : '') + intro +
+      (cur.messages.length || intro || !cur.canSend ? '' : '<p class="small muted" style="margin:auto;text-align:center">Say hello to ' + n + '.</p>') + '</div>';
+    const fresh = cur.viaAgent && !cur.messages.some(function (m) { return m.mine; });
     const foot = cur.canSend
       ? (fresh ? '<label class="check small dm-promo" for="dm-promo"><input type="checkbox" id="dm-promo"' + (cur.promo ? ' checked' : '') + ' data-ch="dm-promo">This is an offer or advertising</label>' : '') +
-        '<form class="dm-send" data-sub="dm-send"><label class="sr" for="dm-text">Message</label><textarea class="textarea" id="dm-text" rows="1" maxlength="4000" placeholder="' + (asks ? 'Answer the agent…' : 'Write a message…') + '" data-in="dm-draft">' + esc(drafts[cur.id] || '') + '</textarea><button class="btn btn--primary dm-go" type="submit">' + I('send', 'ico-20') + '<span class="sr">Send</span></button></form>'
+        '<form class="dm-send" data-sub="dm-send"><label class="sr" for="dm-text">Message</label><textarea class="textarea" id="dm-text" rows="1" maxlength="4000" placeholder="Write a message…" data-in="dm-draft">' + esc(drafts[cur.id] || '') + '</textarea><button class="btn btn--primary dm-go" type="submit">' + I('send', 'ico-20') + '<span class="sr">Send</span></button></form>'
       : !cur.why ? ''
-      : '<div class="dm-why"><span class="small muted grow">' + esc(cur.why) + '</span>' + (cur.blocked ? '<button class="btn btn--secondary btn--sm" data-act="unblock" data-id="' + esc(w.id) + '">Unblock</button>'
-          : '') + '</div>';
+      : '<div class="dm-why"><span class="small muted grow">' + esc(cur.why) + '</span>' + (cur.blocked ? '<button class="btn btn--secondary btn--sm" data-act="unblock" data-id="' + esc(w.id) + '">Unblock</button>' : '') + '</div>';
     return head + body + foot;
   }
   function paintThread(toEnd) {
@@ -154,6 +159,7 @@
     call('GET', path(id)).then(function (t) {
       if (!cur || cur.id !== id) return;
       cur = Object.assign({ id: id }, t);
+      if ((cur.folder || 'focused') !== tab) { tab = cur.folder || 'focused'; paintList(); }
       paintThread();
       markRead(id);
     }, function (e) { if (cur && cur.id === id) { cur = { id: id, error: e.message, messages: [] }; paintThread(); } });
@@ -177,8 +183,8 @@
   }
 
   // Everything about a thread except its messages.
-  function take(t) { ['canSend', 'why', 'blocked', 'viaAgent', 'agent', 'request', 'knock'].forEach(function (k) { cur[k] = t[k]; }); }
-  function state() { return JSON.stringify([cur.canSend, cur.why, cur.blocked, cur.viaAgent, cur.agent, cur.request]); }
+  function take(t) { ['canSend', 'why', 'blocked', 'viaAgent', 'folder', 'mineFolder', 'ai', 'knock'].forEach(function (k) { cur[k] = t[k]; }); }
+  function state() { return JSON.stringify([cur.canSend, cur.why, cur.blocked, cur.viaAgent, cur.folder, cur.mineFolder, cur.ai]); }
 
   // While the page is open and visible: new messages every 5 seconds.
   let timer = null;
@@ -226,7 +232,8 @@
       return call('GET', path(id) + '?after=' + after).then(function (x) {
         if (!cur || cur.id !== id) return;
         merge(x.messages); take(x); paintThread();
-        if (x.agent && x.agent.status === 'in_review') { clearTimeout(timer); timer = setTimeout(poll, 1500); }
+        // Their assistant may answer at once.
+        if (cur.viaAgent) { clearTimeout(timer); timer = setTimeout(poll, 1500); }
       });
     }).catch(function (e) { btn.disabled = false; A.toast(esc(e.message), 'warn'); });
   };
@@ -253,16 +260,17 @@
 
   A.view('messages', {
     render: function (arg) {
-      if (!A.live) return '<div class="page"><div class="card pad-24 stack-12"><h1 class="t20">Messages</h1><p class="muted">Messages work on the live network. This demo has no real people to write to.</p></div></div>';
+      if (!A.live) return '<div class="page"><div class="card pad-24 stack-12"><h1 class="t20">Messaging</h1><p class="muted">Messages work on the live network. In this demo, see how an AI assistant sorts what arrives in <a class="link" href="#inbox">the sorted inbox</a>.</p></div></div>';
       if (!arg) cur = null; else if (!cur || cur.id !== arg) cur = { id: arg, messages: [] };
-      return '<div class="page"><div class="card card--clip dm-wrap' + (arg ? ' has-sel' : '') + '"><div class="dm-side"><div class="dm-side__h"><h1 class="t20">Messages</h1></div><div id="dm-list">' + listHtml() + '</div></div><section class="dm-thread" id="dm-thread" aria-label="Conversation">' + threadHtml() + '</section></div></div>';
+      return '<div class="page"><div class="card card--clip dm-wrap' + (arg ? ' has-sel' : '') + '"><div class="dm-side"><div class="dm-side__h"><h1 class="t20">Messaging</h1><div id="dm-tabs">' + tabsHtml() + '</div></div><div id="dm-list">' + listHtml() + '</div></div><section class="dm-thread" id="dm-thread" aria-label="Conversation">' + threadHtml() + '</section></div></div>';
     },
     mount: function (arg) {
       if (!A.live) return;
       fit();
       loadList().then(function () {
         // Wide screens open the newest conversation instead of an empty pane.
-        if (!arg && list && list.length && window.innerWidth > 800 && A.cur === 'messages') A.go('messages.' + list[0].with.id);
+        const first = list && list.filter(function (c) { return inTab(c) && !c.request; })[0];
+        if (!arg && first && window.innerWidth > 800 && A.cur === 'messages') A.go('messages.' + first.with.id);
       });
       if (arg) open(arg);
       A.Live.bootstrap().then(function () { A.updateBadges(); paintList(); }, function () { /* keep what is shown */ });
